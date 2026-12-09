@@ -1,4 +1,3 @@
-```markdown
 # ♟️ AngChess — Desktop Edition
 
 <p align="center">
@@ -152,7 +151,3 @@ git clone [https://github.com/angelox-code/AngChess-Desktop.git](https://github.
 | **Flecha Amarilla Degradada** | Mejor jugada del motor |
 | **Flecha Roja + Contorno Amarillo** | Gambito / Celada que además es jugada top (con etiqueta teórica abajo) |
 | **Cápsula `O-O` / `O-O-O**` | Indicador de enroque corto o largo |
-
-```
-
-```

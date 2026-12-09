@@ -1,0 +1,7 @@
+Built 2026-12-01T00:00:00.000Z
+AngChess 3.0.0 (Tactical HUD · Mobile + Desktop)
+Author: Angelo
+Stockfish.js 19.0.1 lite-single
+Maia 3 (5M) network (Elo 600-2600)
+onnxruntime-web (WASM SIMD)
+chess.js 1.4.0

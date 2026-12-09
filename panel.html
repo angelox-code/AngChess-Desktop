@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>AngChess — Tactical HUD</title>
+    <link rel="stylesheet" href="panel.css">
+  </head>
+  <body>
+    <main id="panel" class="panel">
+      <header id="appHeader" class="app-header">
+        <div class="hud-topbar">
+          <div class="hud-brand">
+            <div class="brand-mark" aria-hidden="true">
+              <img src="icons/icon48.png" alt="AngChess" class="brand-logo" width="30" height="30">
+            </div>
+            <div class="brand-copy">
+              <h1>AngChess</h1>
+              <span class="version-pill" dir="ltr">v3.0</span>
+            </div>
+          </div>
+
+          <div class="hud-telemetry" role="status" aria-live="polite" aria-atomic="true">
+            <span id="engineDot" class="engine-dot"></span>
+            <span id="engineBadge" class="hud-status-text">Loading</span>
+            <span id="latencyBadge" class="latency-pill" dir="ltr" hidden>— ms</span>
+          </div>
+
+          <div class="hud-actions">
+            <button id="visualsToggle" class="icon icon-visuals" type="button" aria-pressed="true" title="Hide arrows" aria-label="Hide arrows" data-i18n-title="toggleVisualsHide" data-i18n-aria="toggleVisualsHide">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M4 20 20 4"/></svg>
+            </button>
+            <button id="collapse" class="icon" type="button" title="Minimize panel" aria-label="Minimize panel" aria-expanded="true" aria-controls="body" data-i18n-title="collapse" data-i18n-aria="collapse">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="wdlBar" class="wdl-bar" aria-live="polite" hidden>
+          <div class="wdl-track" aria-hidden="true">
+            <span id="wdlWhiteBar" class="wdl-seg white" style="width:33.3%"></span>
+            <span id="wdlDrawBar" class="wdl-seg draw" style="width:33.4%"></span>
+            <span id="wdlBlackBar" class="wdl-seg black" style="width:33.3%"></span>
+          </div>
+          <div class="wdl-labels" dir="ltr">
+            <span id="wdlWhitePct" class="wdl-pct white">W 33%</span>
+            <span id="wdlDrawPct" class="wdl-pct draw">D 34%</span>
+            <span id="wdlBlackPct" class="wdl-pct black">B 33%</span>
+          </div>
+        </div>
+
+        <p id="source" class="board-source">Waiting for board</p>
+      </header>
+
+      <section id="body">
+        <nav class="menu-tabs" role="tablist" aria-label="Assistant sections" data-i18n-aria="sections">
+          <button id="enginesTab" class="menu-tab active" type="button" role="tab" aria-selected="true" aria-controls="enginesView">
+            <span class="tab-icon"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 1v3m6-3v3M9 20v3m6-3v3M1 9h3m16 0h3M1 15h3m16 0h3M10 10h4v4h-4z"/></svg></span>
+            <span><b data-i18n="engines">Engines</b><small>HUD · ENGINE</small></span>
+          </button>
+          <button id="featuresTab" class="menu-tab" type="button" role="tab" aria-selected="false" aria-controls="featuresView">
+            <span class="tab-icon fill"><svg viewBox="0 0 24 24"><path d="m12 2 1.7 6.3L20 10l-6.3 1.7L12 18l-1.7-6.3L4 10l6.3-1.7L12 2Zm7 13 .8 3.2L23 19l-3.2.8L19 23l-.8-3.2L15 19l3.2-.8L19 15Z"/></svg></span>
+            <span><b data-i18n="features">Features</b><small>PLAY · VISION</small></span>
+          </button>
+          <button id="settingsTab" class="menu-tab" type="button" role="tab" aria-selected="false" aria-controls="settingsView">
+            <span class="tab-icon"><svg viewBox="0 0 24 24"><path d="M4 7h10m4 0h2M4 17h2m4 0h10M14 4v6M6 14v6"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span>
+            <span><b data-i18n="settings">Settings</b><small>SYSTEM</small></span>
+          </button>
+        </nav>
+
+        <section id="enginesView" class="menu-view" role="tabpanel" aria-labelledby="enginesTab">
+          <div class="subsection-heading">
+            <div>
+              <span class="eyebrow">01 / TACTICAL CORE</span>
+              <h2 data-i18n="enginesHeading">Two minds. One plan.</h2>
+              <p data-i18n="enginesIntro">Human play verified in a single pass.</p>
+            </div>
+            <span id="engineCount" class="count-badge">2</span>
+          </div>
+
+          <div id="engineList" class="engine-list"></div>
+
+          <div id="maiaPaceGroup" class="pace-card" hidden>
+            <div class="pace-copy">
+              <strong data-i18n="profileHeading">Performance profile (Maia 3 Safe)</strong>
+              <small id="maiaPaceHint" data-i18n="profileBlitzHint">Blitz / PC: Stockfish D11, 600 ms · maximum accuracy</small>
+            </div>
+            <div class="pace-options" role="radiogroup" aria-label="Performance profile" data-i18n-aria="profileHeading">
+              <label class="pace-option">
+                <input type="radio" name="maiaPace" value="mobile">
+                <span data-i18n="profileMobile">Mobile</span>
+                <small data-i18n="profileMobileSub">65 ms · RAM saver</small>
+              </label>
+              <label class="pace-option">
+                <input type="radio" name="maiaPace" value="bullet">
+                <span data-i18n="profileBullet">Bullet</span>
+                <small data-i18n="profileBulletSub">150 ms · &lt;3 min</small>
+              </label>
+              <label class="pace-option">
+                <input type="radio" name="maiaPace" value="blitz" checked>
+                <span data-i18n="profileBlitz">Blitz / PC</span>
+                <small data-i18n="profileBlitzSub">600 ms · accuracy</small>
+              </label>
+            </div>
+          </div>
+
+          <details id="engineSettings" class="engine-settings">
+            <summary class="settings-heading">
+              <span class="settings-copy">
+                <strong data-i18n="tune">Advanced settings</strong>
+                <small id="selectedEngineLabel">Stockfish 19 Lite</small>
+              </span>
+              <span class="settings-mark"><svg viewBox="0 0 24 24"><path d="M4 7h10m4 0h2M4 17h2m4 0h10M14 4v6M6 14v6"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span>
+            </summary>
+
+            <div id="safetySummary" class="safety-summary" hidden>
+              <span class="safety-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 4-5 7-8 9-3-2-8-5-8-9V6l8-3Z"/><path d="m8 12 3 3 5-6"/></svg></span>
+              <div>
+                <strong data-i18n="protection">Stockfish shield (1 pass)</strong>
+                <small data-i18n="protectionHint">MultiPV=4 over full board · max 120 cp</small>
+              </div>
+              <span id="safetyLimits" class="safety-limits" dir="ltr"></span>
+            </div>
+
+            <section id="maiaTactics" class="maia-tactics" aria-labelledby="tacticsHeading" hidden>
+              <div class="tactics-heading">
+                <strong id="tacticsHeading" data-i18n="tactics">Maia tactical style</strong>
+                <small data-i18n="tacticsIntro">Ranks only safe human moves.</small>
+              </div>
+              <label class="tactics-select" for="tacticMode">
+                <span class="settings-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 4-5 7-8 9-3-2-8-5-8-9V6l8-3Z"/><path d="m8 12 3 3 5-6"/></svg></span>
+                <select id="tacticMode" data-i18n-aria="tactics" aria-label="Maia tactical style">
+                  <option value="automatic" data-i18n="automatic">Automatic tactics</option>
+                  <option value="defensive" data-i18n="defensive">Defensive tactics</option>
+                  <option value="offensive" data-i18n="offensive">Offensive tactics</option>
+                  <option value="balanced" data-i18n="balanced">Balanced tactics</option>
+                </select>
+              </label>
+              <p id="tacticHint" class="tactic-hint">Adapts to threats and opportunities.</p>
+              <p id="tacticsStatus" class="tactics-status" role="status" aria-live="polite">Choose a style; analysis starts on your turn.</p>
+              <p class="human-notice" data-i18n="humanNotice">Up to 8 Maia candidates filtered in 1 pass; if they lose &gt;120 cp, Stockfish steps in.</p>
+            </section>
+
+            <label id="depthControl" class="range-setting" for="depth">
+              <span class="setting-title" data-i18n="depth">Analysis depth</span>
+              <output id="depthValue" for="depth">14</output>
+              <input id="depth" type="range" min="8" max="22" value="14" step="1">
+              <span class="range-ends"><small data-i18n="fastEnd">Fast</small><small data-i18n="accurateEnd">More accurate</small></span>
+            </label>
+
+            <div id="strengthHeader" class="strength-header">
+              <div>
+                <strong id="strengthTitle">Limit Elo strength</strong>
+                <small id="strengthHelp">Disable to use maximum strength</small>
+              </div>
+              <label id="strengthToggle" class="switch compact" title="Limit engine strength by Elo" data-i18n-title="strengthToggle">
+                <input id="limitStrength" type="checkbox" aria-label="Limit engine strength by Elo" data-i18n-aria="strengthToggle">
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <label id="eloControl" class="range-setting disabled" for="elo">
+              <span class="setting-title" data-i18n="elo">Elo rating</span>
+              <output id="eloValue" for="elo">Max</output>
+              <input id="elo" type="range" min="1320" max="3190" value="2000" step="10" disabled>
+              <span class="range-ends"><small id="eloMin">1320</small><small id="eloMax">3190</small></span>
+            </label>
+
+            <label class="select-setting">
+              <span>
+                <strong data-i18n="side">Player side</strong>
+                <small data-i18n="sideHint">Detected from board orientation</small>
+              </span>
+              <select id="side" aria-label="Player side" data-i18n-aria="side">
+                <option value="auto" data-i18n="auto">Auto</option>
+                <option value="w" data-i18n="white">White</option>
+                <option value="b" data-i18n="black">Black</option>
+              </select>
+            </label>
+          </details>
+        </section>
+
+        <section id="featuresView" class="menu-view features-view" role="tabpanel" aria-labelledby="featuresTab" hidden>
+          <div class="subsection-heading">
+            <div>
+              <span class="eyebrow">02 / EXECUTION</span>
+              <h2 data-i18n="featuresHeading">Control &amp; flow.</h2>
+              <p data-i18n="featuresIntro">Adjust play pace and visual guides.</p>
+            </div>
+            <span class="count-badge">2</span>
+          </div>
+
+          <div class="feature-list">
+            <article class="feature-card">
+              <div class="feature-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7L8 5Z"/><path d="M4 5v14"/></svg></div>
+              <div class="feature-card-copy">
+                <span class="feature-kicker">MOVE / AUTOMATION</span>
+                <strong data-i18n="playHeading">Tactical autoplay</strong>
+                <small data-i18n="playHint">Plays the selected move after analysis</small>
+              </div>
+              <label class="switch" title="Toggle autoplay" data-i18n-title="playToggle">
+                <input id="autoPlay" type="checkbox" aria-label="Toggle autoplay" data-i18n-aria="playToggle">
+                <span class="slider"></span>
+              </label>
+              <div class="feature-status">
+                <span id="autoPlayDot" class="feature-status-dot"></span>
+                <span id="autoPlayStatus">Stopped</span>
+              </div>
+
+              <button id="autoPlaySettingsToggle" class="feature-settings-toggle" type="button" aria-expanded="false" aria-controls="autoPlaySettings">
+                <span class="settings-button-label"><svg viewBox="0 0 24 24"><path d="M4 7h10m4 0h2M4 17h2m4 0h10M14 4v6M6 14v6"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span data-i18n="playSettings">Autoplay settings</span></span>
+                <span class="settings-chevron"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+              </button>
+
+              <div id="autoPlaySettings" class="auto-play-settings" hidden>
+                <div class="speed-heading">
+                  <strong data-i18n="speed">Move speed</strong>
+                  <small data-i18n="speedHint">Calculation runs alongside the wait</small>
+                </div>
+
+                <div class="speed-options" role="radiogroup" aria-label="Move speed" data-i18n-aria="speed">
+                  <label class="speed-option">
+                    <input type="radio" name="autoPlaySpeed" value="fast" checked>
+                    <span class="speed-icon"><svg viewBox="0 0 24 24"><path d="m4 7 5 5-5 5m6-10 5 5-5 5m6-10 4 5-4 5"/></svg></span>
+                    <span><strong data-i18n="veryFast">Very fast</strong><small data-i18n="instantSub">Snappy reply</small></span>
+                    <i>0.1s</i>
+                  </label>
+                  <label class="speed-option">
+                    <input type="radio" name="autoPlaySpeed" value="medium">
+                    <span class="speed-icon"><svg viewBox="0 0 24 24"><path d="M5 15a7 7 0 1 1 14 0"/><path d="m12 15 4-5"/><path d="M4 19h16"/></svg></span>
+                    <span><strong data-i18n="medium">Medium</strong><small data-i18n="natural">Natural pace</small></span>
+                    <i>2s</i>
+                  </label>
+                  <label class="speed-option">
+                    <input type="radio" name="autoPlaySpeed" value="slow">
+                    <span class="speed-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg></span>
+                    <span><strong data-i18n="slow">Slow</strong><small data-i18n="longWait">Long pause</small></span>
+                    <i>10s</i>
+                  </label>
+                  <label class="speed-option">
+                    <input type="radio" name="autoPlaySpeed" value="custom">
+                    <span class="speed-icon"><svg viewBox="0 0 24 24"><path d="M4 6h6m4 0h6M4 12h2m4 0h10M4 18h9m4 0h3"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="15" cy="18" r="2"/></svg></span>
+                    <span><strong data-i18n="custom">Custom</strong><small data-i18n="chooseTime">Pick your timing</small></span>
+                    <i>Custom</i>
+                  </label>
+                </div>
+
+                <label id="customSpeedControl" class="custom-speed" for="customSpeed" hidden>
+                  <span data-i18n="customDuration">Custom duration</span>
+                  <output id="customSpeedValue" for="customSpeed">5.0s</output>
+                  <input id="customSpeed" type="range" min="0" max="30" value="5" step="0.5">
+                </label>
+
+                <div class="feature-subtoggle">
+                  <div>
+                    <strong data-i18n="adaptiveClock">Clock-aware pace</strong>
+                    <small data-i18n="adaptiveClockHint">Speeds up automatically in time trouble</small>
+                  </div>
+                  <label class="switch compact" data-i18n-title="adaptiveClock" title="Clock-aware pace">
+                    <input id="adaptiveClock" type="checkbox" checked data-i18n-aria="adaptiveClock" aria-label="Clock-aware pace">
+                    <span class="slider"></span>
+                  </label>
+                </div>
+
+                <div class="feature-subtoggle">
+                  <div>
+                    <strong data-i18n="openingBook">Opening book (&lt; 2 ms)</strong>
+                    <small data-i18n="openingBookHint">Instant replies in known openings</small>
+                  </div>
+                  <label class="switch compact" data-i18n-title="openingBook" title="Opening book (&lt; 2 ms)">
+                    <input id="openingBook" type="checkbox" data-i18n-aria="openingBook" aria-label="Opening book (&lt; 2 ms)">
+                    <span class="slider"></span>
+                  </label>
+                </div>
+
+                <p class="play-disclaimer" data-i18n="fairPlay">For training and vs engine; avoid using in rated play.</p>
+              </div>
+            </article>
+
+            <article class="feature-card">
+              <div class="feature-card-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg>
+              </div>
+              <div class="feature-card-copy">
+                <span class="feature-kicker">REPERTOIRE / TRAPS</span>
+                <strong data-i18n="gambitHeading">Gambit Mode</strong>
+                <small data-i18n="gambitHint">Aggressive repertoire (60+ gambits) &amp; live trap radar (&lt; 2 ms)</small>
+              </div>
+              <label class="switch" title="Toggle Gambit Mode" data-i18n-title="gambitToggle">
+                <input id="gambitMode" type="checkbox" aria-label="Toggle Gambit Mode" data-i18n-aria="gambitToggle">
+                <span class="slider"></span>
+              </label>
+            </article>
+
+            <article class="feature-card arrows-feature-card">
+              <div class="feature-card-icon arrows-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M5 19 18 6m-6 0h6v6"/><path d="m5 13 5-5m-4 0h4v4"/></svg>
+              </div>
+              <div class="feature-card-copy">
+                <span class="feature-kicker">VISION / OVERLAY</span>
+                <strong data-i18n="arrowsHeading">Board visual guide</strong>
+                <small data-i18n="arrowsHint">Tactical arrows and target frames</small>
+              </div>
+              <output id="arrowCountValue" class="arrow-count-value" for="arrowCount">1</output>
+
+              <label class="arrow-count-setting" for="arrowCount">
+                <span class="arrow-count-labels"><small data-i18n="oneArrow">1 arrow</small><small data-i18n="fourArrows">4 arrows</small></span>
+                <input id="arrowCount" type="range" min="1" max="4" value="1" step="1">
+              </label>
+
+              <div id="arrowLegend" class="arrow-legend" aria-label="Arrow color order" data-i18n-aria="arrowColors">
+                <span class="active"><i class="arrow-swatch gold-emerald"></i><b>1</b><small data-i18n="primaryRank">Top</small></span>
+                <span><i class="arrow-swatch emerald"></i><b>2</b><small data-i18n="green">Emerald</small></span>
+                <span><i class="arrow-swatch gold"></i><b>3</b><small data-i18n="gold">Gold</small></span>
+                <span><i class="arrow-swatch cyan"></i><b>4</b><small data-i18n="blue">Cyan</small></span>
+              </div>
+
+              <div class="feature-subtoggle full-span">
+                <div>
+                  <strong data-i18n="visualsHotkey">Arrow shortcut (Alt + X)</strong>
+                  <small id="visualsHotkeyStatus" data-i18n="visualsHotkeyHint">Press Alt + X or the eye icon</small>
+                </div>
+                <label class="switch compact" data-i18n-title="visualsHotkey" title="Arrow shortcut (Alt + X)">
+                  <input id="visualsHotkey" type="checkbox" checked data-i18n-aria="visualsHotkey" aria-label="Arrow shortcut (Alt + X)">
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </article>
+
+            <article class="feature-card">
+              <div class="feature-card-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M4 17l5-5 4 3 7-8"/><path d="M16 7h4v4"/></svg>
+              </div>
+              <div class="feature-card-copy">
+                <span class="feature-kicker">ANALYSIS / CAPS2</span>
+                <strong data-i18n="capsHeading">CAPS2 accuracy window</strong>
+                <small data-i18n="capsHint">Floating live accuracy &amp; move quality badge</small>
+              </div>
+              <label class="switch" title="Show or hide CAPS2 accuracy window" data-i18n-title="capsToggle">
+                <input id="capsWindowToggle" type="checkbox" aria-label="Show or hide CAPS2 accuracy window" data-i18n-aria="capsToggle">
+                <span class="slider"></span>
+              </label>
+              <div class="feature-subtoggle full-span">
+                <div>
+                  <strong data-i18n="capsPaceTitle">Accuracy pace</strong>
+                  <small data-i18n="capsPaceHint">Calibrated for Bullet, Blitz or Rapid clocks</small>
+                </div>
+                <button id="capsPaceChip" type="button" title="Switch CAPS2 pace" data-i18n-title="capsPaceTitle" style="min-height:30px;padding:4px 9px;border:1px solid #d4af37;border-radius:6px;background:var(--gold-dim);color:var(--ivory);font:700 10px var(--font-mono);letter-spacing:0.04em;white-space:nowrap;flex-shrink:0;">AUTO · BLITZ</button>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section id="settingsView" class="menu-view settings-view" role="tabpanel" aria-labelledby="settingsTab" hidden>
+          <div class="subsection-heading">
+            <div>
+              <span class="eyebrow">03 / PREFERENCES</span>
+              <h2 data-i18n="settingsHeading">Language &amp; local runtime.</h2>
+              <p data-i18n="settingsIntro">All inference runs 100% on your device.</p>
+            </div>
+          </div>
+
+          <article class="preferences-card">
+            <div class="preferences-heading">
+              <strong data-i18n="language">Interface language</strong>
+              <small data-i18n="languageHint">Switches immediately and persists locally.</small>
+            </div>
+            <button id="languageToggle" class="language-button" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5 5-5 13 0 18 5-5 5-13 0-18Z"/></svg>
+              <span id="languageAction">Español</span>
+              <small dir="ltr">ES / EN</small>
+            </button>
+          </article>
+
+          <div class="ownership-card">
+            <p data-i18n="ownership">© 2026 AngChess · Angelo — Local Tactical HUD for mobile &amp; PC.</p>
+            <small data-i18n="licenses">Stockfish, Maia 3, ONNX Runtime Web, and chess.js engines under their respective licenses.</small>
+          </div>
+        </section>
+      </section>
+
+      <footer class="panel-footer">
+        <span class="local-caption">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>
+          <span data-i18n="local">Offline · 100% local</span>
+        </span>
+        <span class="release-caption" dir="ltr">ANGCHESS v<span id="editionVersion">3.0.0</span></span>
+      </footer>
+    </main>
+    <script src="engine/gambit-book.js"></script>
+    <script src="panel.js"></script>
+  </body>
+</html>

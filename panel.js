@@ -58,54 +58,76 @@
   const getEngineConfig = (id) => ENGINES.find((e) => e.id === id) ?? ENGINES[0];
   const isMaiaEngine = (engine = getEngineConfig(selectedEngineId)) => engine.protocol === "maia-safe";
 
+  const DESKTOP_THREADS = Math.max(2, Math.min(4, Math.floor((typeof navigator !== "undefined" ? navigator.hardwareConcurrency || 4 : 4) / 2)));
+
   const MAIA_PROFILES = Object.freeze({
     mobile: Object.freeze({
       id: "mobile",
-      depth: 5,
-      movetime: 65,
+      depth: 7,
+      movetime: 120,
       multipv: 4,
       maxLossCp: 120,
       lowClockSec: 0,
-      mobileLite: true,
-      hashMb: 8,
+      mobileLite: false,
+      hashMb: 64,
+      threads: DESKTOP_THREADS,
       premoveEnabled: true,
-      premoveMaxReplies: 3,
-      premoveDepth: 7,
-      premoveMovetime: 35,
+      premoveMaxReplies: 6,
+      premoveDepth: 10,
+      premoveMovetime: 65,
       hintKey: "profileMobileHint",
-      limitsLabel: "≤D5 · 65 ms · RAM-",
+      limitsLabel: "≤D7 · 120 ms · 64MB",
     }),
     bullet: Object.freeze({
       id: "bullet",
-      depth: 7,
-      movetime: 150,
+      depth: 9,
+      movetime: 180,
       multipv: 4,
       maxLossCp: 120,
       lowClockSec: 12,
       mobileLite: false,
-      hashMb: 16,
+      hashMb: 64,
+      threads: DESKTOP_THREADS,
       premoveEnabled: true,
       premoveMaxReplies: 6,
-      premoveDepth: 9,
-      premoveMovetime: 55,
+      premoveDepth: 10,
+      premoveMovetime: 65,
       hintKey: "profileBulletHint",
-      limitsLabel: "≤D7 · 150 ms · <12s",
+      limitsLabel: "≤D9 · 180 ms · 64MB",
     }),
     blitz: Object.freeze({
       id: "blitz",
-      depth: 11,
-      movetime: 600,
+      depth: 13,
+      movetime: 650,
       multipv: 4,
       maxLossCp: 120,
       lowClockSec: 0,
       mobileLite: false,
-      hashMb: 16,
+      hashMb: 64,
+      threads: DESKTOP_THREADS,
       premoveEnabled: true,
       premoveMaxReplies: 6,
-      premoveDepth: 9,
-      premoveMovetime: 55,
+      premoveDepth: 10,
+      premoveMovetime: 65,
       hintKey: "profileBlitzHint",
-      limitsLabel: "≤D11 · 600 ms",
+      limitsLabel: "≤D13 · 650 ms · 64MB",
+    }),
+    deep: Object.freeze({
+      id: "deep",
+      depth: 18,
+      movetime: 1400,
+      multipv: 4,
+      maxLossCp: 120,
+      lowClockSec: 0,
+      mobileLite: false,
+      hashMb: 128,
+      threads: DESKTOP_THREADS,
+      premoveEnabled: true,
+      premoveMaxReplies: 6,
+      premoveDepth: 11,
+      premoveMovetime: 75,
+      hintKey: "profileDeepHint",
+      limitsLabel: "≤D18 · 1.4s · 128MB",
     }),
   });
 
@@ -209,11 +231,51 @@
     openingBookHint: ["Responde al instante en aperturas conocidas", "Instant replies in known openings"],
     openingBookMove: ["Libro de aperturas", "Opening book"],
     gambitHeading: ["Modo Gambito", "Gambit Mode"],
-    gambitHint: ["Repertorio agresivo (+60 gambitos) y radar de celadas (< 2 ms)", "Aggressive repertoire (60+ gambits) & live trap radar (< 2 ms)"],
+    gambitHint: ["+650 líneas de gambitos y radar de celadas (Alt + G)", "650+ gambit lines & live trap radar (Alt + G)"],
     gambitToggle: ["Activar o desactivar Modo Gambito", "Toggle Gambit Mode"],
     gambitMove: ["Modo Gambito · {name}", "Gambit Mode · {name}"],
     trapRadarStatus: ["⚡ Celada · {trap}", "⚡ Trap · {trap}"],
     trapAlertBanner: ["⚡ Celada detectada: {trap}", "⚡ Trap detected: {trap}"],
+    trapPunishBanner: ["⚡ Celada: {trap} · Castigo: {san}", "⚡ Trap: {trap} · Punish: {san}"],
+    gambitStyleTitle: ["Estilo de repertorio", "Repertoire style"],
+    gambitStyleHint: ["Filtra gambitos por agresividad", "Filter gambits by sharpness"],
+    gambitStyleAll: ["Todos (+650)", "All (650+)"],
+    gambitStyleExtreme: ["Extremos / Celadas", "Extreme / Traps"],
+    gambitStyleSolid: ["Gambitos sólidos", "Solid Gambits"],
+    mateHunterTitle: ["Cazador de Mates (M1–M6)", "Mate Hunter (M1–M6)"],
+    mateHunterHint: ["Radar Stockfish prioriza mates limpios sobre Maia", "Stockfish radar overrides Maia on clean forced mates"],
+    mateFoundBadge: ["♟️ MATE EN {n}", "♟️ MATE IN {n}"],
+    mateFoundSource: ["♟️ Mate forzado en {n} · {san}", "♟️ Forced mate in {n} · {san}"],
+    repertoireSummary: ["Repertorio · Favoritas", "Repertoire · Favorites"],
+    repTabWhite: ["♔ Blancas ({n})", "♔ White ({n})"],
+    repTabBlack: ["♚ Negras ({n})", "♚ Black ({n})"],
+    repSelectAll: ["Todas", "All"],
+    repClearAll: ["Limpiar", "Clear"],
+    repExport: ["Exportar", "Export"],
+    repImport: ["Importar", "Import"],
+    repCodePlaceholder: ["Pega código AC1:... o JSON", "Paste AC1:... code or JSON"],
+    repDefaultHint: ["Sin favoritas — usando las 650 líneas completas", "No favorites selected — using full 650-line repertoire"],
+    repActiveHint: ["Favoritas: {w} Blancas · {b} Negras (prioridad ★)", "Favorites: {w} White · {b} Black (★ priority)"],
+    repExported: ["✓ Exportado (.json + código copiado)", "✓ Exported (.json + code copied)"],
+    repExportedNoClip: ["✓ Descargado angchess-repertorio.json", "✓ Downloaded angchess-repertorio.json"],
+    repImported: ["✓ Importado: {w} Blancas · {b} Negras", "✓ Imported: {w} White · {b} Black"],
+    repImportInvalid: ["✗ Código o JSON inválido", "✗ Invalid code or JSON"],
+    repSummaryAll: ["TODAS (650)", "ALL (650)"],
+    repSummaryFavs: ["★ {n} FAV", "★ {n} FAV"],
+    outOfBook: ["Fuera de libro · Jugada {move}", "Out of book · Move {move}"],
+    evalBarTitle: ["Barra de evaluación vertical", "Vertical Eval Bar"],
+    evalBarHint: ["Ventaja en vivo acoplada al tablero", "Docked live centipawn & mate bar"],
+    hangingPiecesTitle: ["Radar de piezas colgadas", "Hanging pieces radar"],
+    hangingPiecesHint: ["Marca piezas indefensas o atacadas", "Marks undefended or vulnerable pieces"],
+    threatRadarTitle: ["Amenaza del rival (Alt + T)", "Opponent threat (Alt + T)"],
+    threatRadarHint: ["Muestra en flecha la amenaza inmediata rival", "Shows opponent's immediate threat arrow"],
+    threatRadarBtn: ["ESCANEAR (Alt+T)", "SCAN (Alt+T)"],
+    threatScanning: ["Escaneando amenaza…", "Scanning threat…"],
+    tacticalSoundTitle: ["Sonidos tácticos", "Tactical audio pings"],
+    tacticalSoundHint: ["Ping sutil al detectar celada o mate forzado", "Subtle chime on trap radar or forced mate"],
+    profileDeep: ["Profundo / Clásicas", "Deep / Classic"],
+    profileDeepSub: ["128 MB · D18", "128 MB · D18"],
+    profileDeepHint: ["Clásicas PC: Hash 128 MB, Stockfish D18, MultiPV 4", "Desktop Classic: 128 MB Hash, Stockfish D18, MultiPV 4"],
     fairPlay: ["Para entrenamiento y contra la máquina; evita usarlo en partidas competitivas.", "For training and computer play; avoid competitive games."],
     arrowsHeading: ["Guía visual en tablero", "Board visual guide"],
     arrowsHint: ["Flechas tácticas y marcos de destino", "Tactical arrows and target frames"],
@@ -328,7 +390,7 @@
     doc.documentElement.setAttribute("lang", cleanLang);
     doc.documentElement.setAttribute("dir", "ltr");
     doc.title = tStr("appTitle", cleanLang);
-    for (const [attr, targetAttr] of [["data-i18n", null], ["data-i18n-title", "title"], ["data-i18n-aria", "aria-label"]]) {
+    for (const [attr, targetAttr] of [["data-i18n", null], ["data-i18n-title", "title"], ["data-i18n-aria", "aria-label"], ["data-i18n-placeholder", "placeholder"]]) {
       for (const el of doc.querySelectorAll("[" + attr + "]")) {
         const text = tStr(el.getAttribute(attr), cleanLang);
         if (targetAttr) el.setAttribute(targetAttr, text);
@@ -588,6 +650,7 @@
     safetySummary: document.getElementById("safetySummary"),
     safetyLimits: document.getElementById("safetyLimits"),
     editionVersion: document.getElementById("editionVersion"),
+    pvPreview: document.getElementById("pvPreview"),
     side: document.getElementById("side"),
     depthControl: document.getElementById("depthControl"),
     depth: document.getElementById("depth"),
@@ -616,6 +679,24 @@
     adaptiveClock: document.getElementById("adaptiveClock"),
     openingBook: document.getElementById("openingBook"),
     gambitMode: document.getElementById("gambitMode"),
+    gambitStyle: document.getElementById("gambitStyle"),
+    mateHunterToggle: document.getElementById("mateHunterToggle"),
+    repertoireDrawer: document.getElementById("repertoireDrawer"),
+    repSummaryCount: document.getElementById("repSummaryCount"),
+    repTabWhite: document.getElementById("repTabWhite"),
+    repTabBlack: document.getElementById("repTabBlack"),
+    repSelectAll: document.getElementById("repSelectAll"),
+    repClearAll: document.getElementById("repClearAll"),
+    repFamilyList: document.getElementById("repFamilyList"),
+    repCodeInput: document.getElementById("repCodeInput"),
+    repExportBtn: document.getElementById("repExportBtn"),
+    repImportBtn: document.getElementById("repImportBtn"),
+    repFileInput: document.getElementById("repFileInput"),
+    repImportStatus: document.getElementById("repImportStatus"),
+    evalBarToggle: document.getElementById("evalBarToggle"),
+    hangingPiecesToggle: document.getElementById("hangingPiecesToggle"),
+    threatCheckBtn: document.getElementById("threatCheckBtn"),
+    tacticalSoundToggle: document.getElementById("tacticalSoundToggle"),
     visualsHotkey: document.getElementById("visualsHotkey"),
     visualsHotkeyStatus: document.getElementById("visualsHotkeyStatus"),
     visualsToggle: document.getElementById("visualsToggle"),
@@ -680,6 +761,18 @@
   let capsAutoDetectedPace = null;
   let activeTrapFen = "";
   let activeGambitHit = null;
+  let wasInGambitBook = false;
+  let lastTrapPingFen = "";
+  let lastMatePingFen = "";
+  let lastEvalBarPayload = null;
+  let threatSeq = 0;
+  let mateCheckSeq = 0;
+  let audioCtx = null;
+  const REPERTOIRE_STORAGE_KEY = "angchessRepertoireV1";
+  const favWhite = new Set();
+  const favBlack = new Set();
+  let activeRepSide = "w";
+  let repFeedbackMessage = null;
 
   const saved = loadSettings();
   let activeLang = "en";
@@ -780,7 +873,7 @@
     const showLat =
       kind === "ready" &&
       Number.isFinite(window.__angchessLastLatencyMs) &&
-      ["safeMove", "maiaInstant", "fallback", "blockedMove", "ready", "maiaWarming", "maiaWarmingFallback", "openingBookMove", "gambitMove", "trapRadarStatus"].includes(key);
+      ["safeMove", "maiaInstant", "fallback", "blockedMove", "ready", "maiaWarming", "maiaWarmingFallback", "openingBookMove", "gambitMove", "trapRadarStatus", "mateFoundBadge"].includes(key);
     if (m.latencyBadge) {
       if (showLat) {
         m.latencyBadge.textContent = window.__angchessLastLatencyMs + " ms";
@@ -801,6 +894,440 @@
     sourceViewState = { key, params };
     if (m.source) {
       m.source.textContent = key === "external" ? translateDiagnostic(params.text, activeLang) : N(key, params);
+    }
+  }
+
+  // --- Desktop Tactical Enhancements: Audio Pings, PV Preview, Eval Bar, Hanging Pieces, Threat Radar, Custom PGN ---
+  function playTacticalPing(kind = "trap") {
+    if (!m.tacticalSoundToggle?.checked) return;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      const now = audioCtx.currentTime;
+      const notes = kind === "mate" ? [659.25, 987.77] : [880, 1318.51];
+      notes.forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, now + i * 0.085);
+        gain.gain.setValueAtTime(0.0001, now + i * 0.085);
+        gain.gain.exponentialRampToValueAtTime(0.08, now + i * 0.085 + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.085 + 0.16);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + i * 0.085);
+        osc.stop(now + i * 0.085 + 0.17);
+      });
+    } catch {}
+  }
+
+  function updatePvPreview(fen, pvUciList) {
+    if (!m.pvPreview) return;
+    if (!fen || !Array.isArray(pvUciList) || !pvUciList.length) {
+      m.pvPreview.hidden = true;
+      m.pvPreview.textContent = "";
+      return;
+    }
+    try {
+      const b = new Chess(fen);
+      const tokens = [];
+      for (let i = 0; i < Math.min(4, pvUciList.length); i += 1) {
+        const uci = pvUciList[i];
+        if (!isValidUci(uci)) break;
+        const turnBefore = b.turn();
+        const moveNum = b.moveNumber();
+        const mv = b.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+        if (!mv) break;
+        if (turnBefore === "w") tokens.push(moveNum + ". " + mv.san);
+        else if (i === 0) tokens.push(moveNum + "... " + mv.san);
+        else tokens.push(mv.san);
+      }
+      if (tokens.length) {
+        m.pvPreview.textContent = "PV: " + tokens.join(" ");
+        m.pvPreview.hidden = false;
+      } else {
+        m.pvPreview.hidden = true;
+      }
+    } catch {
+      m.pvPreview.hidden = true;
+    }
+  }
+
+  function emitEvalBarPayload(payload) {
+    lastEvalBarPayload = payload;
+    sendToHost("EVAL_BAR_UPDATE", {
+      visible: !!m.evalBarToggle?.checked,
+      evalData: payload,
+    });
+  }
+
+  function emitEvalBarFromScore(scoreObj, fen) {
+    if (!scoreObj || !fen) return;
+    const turn = fen.trim().split(/\s+/)[1];
+    const sign = turn === "b" ? -1 : 1;
+    let winPctWhite = 50;
+    let label = "0.0";
+    if (scoreObj.scoreType === "mate") {
+      const mWhite = (Number(scoreObj.rawScore) || 0) * sign;
+      winPctWhite = mWhite >= 0 ? 99 : 1;
+      label = (mWhite >= 0 ? "M" : "-M") + Math.abs(mWhite);
+      if (Math.abs(mWhite) > 0 && Math.abs(mWhite) <= 5 && scoreObj.rawScore > 0 && lastMatePingFen !== fen) {
+        lastMatePingFen = fen;
+        playTacticalPing("mate");
+      }
+    } else {
+      const cpWhite = (Number(scoreObj.scoreCp) || 0) * sign;
+      winPctWhite = capsScoreToWinPct({ scoreType: "cp", scoreCp: cpWhite });
+      const pawns = cpWhite / 100;
+      label = (pawns >= 0 ? "+" : "") + pawns.toFixed(1);
+    }
+    emitEvalBarPayload({ winPctWhite: Number(winPctWhite.toFixed(1)), label });
+  }
+
+  function emitEvalBarFromWdl(wdlWhitePov) {
+    if (!wdlWhitePov) return;
+    const tot = wdlWhitePov.white + wdlWhitePov.draw + wdlWhitePov.black || 1000;
+    const wp = ((wdlWhitePov.white + 0.5 * wdlWhitePov.draw) * 100) / tot;
+    const cpEst = Math.max(-900, Math.min(900, -Math.log(Math.max(0.01, (100 / Math.max(1, Math.min(99, wp))) - 1)) / 0.00368208));
+    const pawns = cpEst / 100;
+    emitEvalBarPayload({
+      winPctWhite: Number(wp.toFixed(1)),
+      label: (pawns >= 0 ? "+" : "") + pawns.toFixed(1),
+    });
+  }
+
+  function computeHangingPieces(fen) {
+    if (!fen) return [];
+    try {
+      const b = new Chess(fen);
+      const out = [];
+      for (const row of b.board()) {
+        for (const p of row) {
+          if (!p || p.type === "k") continue;
+          const pieceVal = PIECE_VALUES[p.type] ?? 0;
+          const opp = p.color === "w" ? "b" : "w";
+          const attackers = b.attackers(p.square, opp);
+          if (!attackers.length) continue;
+          const defenders = b.attackers(p.square, p.color);
+          const cheapestAttacker = attackers.reduce((mn, sq) => Math.min(mn, PIECE_VALUES[b.get(sq)?.type] ?? 999), 999);
+          if (defenders.length === 0) {
+            out.push({ sq: p.square, color: p.color, severity: "hanging" });
+          } else if (cheapestAttacker < pieceVal) {
+            out.push({ sq: p.square, color: p.color, severity: "attacked" });
+          }
+        }
+      }
+      return out;
+    } catch {
+      return [];
+    }
+  }
+
+  function syncHangingPieces(fen = currentFen) {
+    const enabled = !!m.hangingPiecesToggle?.checked;
+    sendToHost("HANGING_PIECES_UPDATE", {
+      visible: enabled,
+      items: enabled && fen ? computeHangingPieces(fen) : [],
+    });
+  }
+
+  function triggerThreatScan() {
+    if (!currentFen || !engineReady) return;
+    try {
+      const parts = applySideOverride(currentFen).trim().split(/\s+/);
+      if (parts.length < 4) return;
+      parts[1] = parts[1] === "w" ? "b" : "w";
+      parts[3] = "-";
+      const flippedFen = parts.join(" ");
+      const testBoard = new Chess(flippedFen);
+      if (testBoard.isGameOver()) return;
+      const reqId = ++threatSeq;
+      const eng = isMaiaEngine() ? safetyBridge : mainBridge;
+      if (!eng) return;
+      setSourceStatus("threatScanning");
+      eng.postMessage({
+        engine: "stockfish",
+        type: "SF_THREAT_SCAN",
+        fen: flippedFen,
+        depth: 8,
+        movetime: 95,
+        requestId: reqId,
+      });
+    } catch {}
+  }
+
+  function uciToSan(fen, uci) {
+    if (!fen || !isValidUci(uci)) return uci || "";
+    try {
+      const b = new Chess(fen);
+      const mv = b.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+      return mv?.san || uci;
+    } catch {
+      return uci;
+    }
+  }
+
+  function findCleanMateInEvals(evalsMap) {
+    if (!evalsMap || typeof evalsMap.values !== "function") return null;
+    let best = null;
+    for (const entry of evalsMap.values()) {
+      if (!entry || entry.scoreType !== "mate") continue;
+      const n = Number(entry.rawScore);
+      if (!Number.isFinite(n) || n < 1 || n > 6 || !isValidUci(entry.move)) continue;
+      if (!best || n < best.mateIn) {
+        best = { move: entry.move, mateIn: n };
+      }
+    }
+    return best;
+  }
+
+  function getValidFamilyIdSet(side) {
+    const fams = globalThis.__angchessGambitBook?.getFamilies?.(side, activeLang) ?? [];
+    return new Set(fams.map((f) => f.id));
+  }
+
+  function buildRepertoirePayload() {
+    return {
+      v: 1,
+      app: "AngChess-Desktop",
+      favorites: {
+        white: [...favWhite],
+        black: [...favBlack],
+      },
+      gambitMode: !!m.gambitMode?.checked,
+      gambitStyle: m.gambitStyle?.value || "all",
+      mateHunter: m.mateHunterToggle?.checked !== false,
+    };
+  }
+
+  function persistRepertoireToStorage() {
+    saveSettings();
+    try {
+      if (typeof chrome !== "undefined" && chrome.storage?.local) {
+        chrome.storage.local.set({ [REPERTOIRE_STORAGE_KEY]: buildRepertoirePayload() });
+      }
+    } catch {}
+  }
+
+  function loadRepertoireFromStorage() {
+    try {
+      if (typeof chrome === "undefined" || !chrome.storage?.local) {
+        renderRepertoireUi();
+        return;
+      }
+      chrome.storage.local.get(REPERTOIRE_STORAGE_KEY, (res) => {
+        try {
+          const data = res?.[REPERTOIRE_STORAGE_KEY];
+          if (data && typeof data === "object") {
+            const validW = getValidFamilyIdSet("w");
+            const validB = getValidFamilyIdSet("b");
+            const wArr = Array.isArray(data.favorites?.white) ? data.favorites.white : (Array.isArray(data.white) ? data.white : null);
+            const bArr = Array.isArray(data.favorites?.black) ? data.favorites.black : (Array.isArray(data.black) ? data.black : null);
+            if (wArr) {
+              favWhite.clear();
+              for (const id of wArr) if (validW.has(id)) favWhite.add(id);
+            }
+            if (bArr) {
+              favBlack.clear();
+              for (const id of bArr) if (validB.has(id)) favBlack.add(id);
+            }
+            if (typeof data.mateHunter === "boolean" && m.mateHunterToggle) {
+              m.mateHunterToggle.checked = data.mateHunter;
+            }
+          }
+          renderRepertoireUi();
+          lastAnalysisKey = "";
+          scheduleEvaluation();
+        } catch {
+          renderRepertoireUi();
+        }
+      });
+    } catch {
+      renderRepertoireUi();
+    }
+  }
+
+  function setRepStatusMessage(text, color = "") {
+    repFeedbackMessage = text ? { text, color } : null;
+    if (!m.repImportStatus) return;
+    if (repFeedbackMessage) {
+      m.repImportStatus.textContent = repFeedbackMessage.text;
+      m.repImportStatus.style.color = repFeedbackMessage.color || "var(--muted)";
+      return;
+    }
+    const total = favWhite.size + favBlack.size;
+    m.repImportStatus.style.color = "var(--muted)";
+    m.repImportStatus.textContent = total > 0
+      ? N("repActiveHint", { w: favWhite.size, b: favBlack.size })
+      : N("repDefaultHint");
+  }
+
+  function renderRepertoireUi() {
+    if (!m.repFamilyList) return;
+    const fams = globalThis.__angchessGambitBook?.getFamilies?.(activeRepSide, activeLang) ?? [];
+    const activeSet = activeRepSide === "b" ? favBlack : favWhite;
+
+    if (m.repTabWhite) {
+      m.repTabWhite.textContent = N("repTabWhite", { n: favWhite.size });
+      const onW = activeRepSide === "w";
+      m.repTabWhite.setAttribute("aria-selected", String(onW));
+      m.repTabWhite.style.borderColor = onW ? "#d4af37" : "#30363d";
+      m.repTabWhite.style.background = onW ? "var(--gold-dim)" : "#0d1117";
+      m.repTabWhite.style.color = onW ? "var(--ivory)" : "var(--muted)";
+    }
+    if (m.repTabBlack) {
+      m.repTabBlack.textContent = N("repTabBlack", { n: favBlack.size });
+      const onB = activeRepSide === "b";
+      m.repTabBlack.setAttribute("aria-selected", String(onB));
+      m.repTabBlack.style.borderColor = onB ? "#d4af37" : "#30363d";
+      m.repTabBlack.style.background = onB ? "var(--gold-dim)" : "#0d1117";
+      m.repTabBlack.style.color = onB ? "var(--ivory)" : "var(--muted)";
+    }
+    if (m.repSummaryCount) {
+      const total = favWhite.size + favBlack.size;
+      m.repSummaryCount.textContent = total > 0 ? N("repSummaryFavs", { n: total }) : N("repSummaryAll");
+      m.repSummaryCount.style.color = total > 0 ? "#facc15" : "var(--muted)";
+    }
+
+    const frag = document.createDocumentFragment();
+    for (const fam of fams) {
+      const selected = activeSet.has(fam.id);
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.setAttribute("aria-pressed", String(selected));
+      chip.dataset.familyId = fam.id;
+      chip.textContent = (selected ? "★ " : "") + fam.name + " (" + (fam.lineCount ?? fam.count ?? 0) + ")";
+      chip.style.cssText = selected
+        ? "padding:3px 7px;border:1px solid #d4af37;border-radius:6px;background:rgba(212,175,55,0.2);color:#fef3c7;font:600 10.5px var(--font-body);cursor:pointer;line-height:1.25;"
+        : "padding:3px 7px;border:1px solid #30363d;border-radius:6px;background:#161b22;color:var(--muted);font:500 10.5px var(--font-body);cursor:pointer;line-height:1.25;";
+      chip.addEventListener("click", () => {
+        if (activeSet.has(fam.id)) activeSet.delete(fam.id);
+        else activeSet.add(fam.id);
+        repFeedbackMessage = null;
+        persistRepertoireToStorage();
+        renderRepertoireUi();
+        lastAnalysisKey = "";
+        scheduleEvaluation();
+      });
+      frag.appendChild(chip);
+    }
+    m.repFamilyList.replaceChildren(frag);
+    if (!repFeedbackMessage) setRepStatusMessage("");
+  }
+
+  function encodeRepertoireCode(payload) {
+    const json = JSON.stringify(payload);
+    return "AC1:" + btoa(unescape(encodeURIComponent(json)));
+  }
+
+  function decodeRepertoireInput(rawText) {
+    const text = String(rawText ?? "").trim();
+    if (!text) return null;
+    let obj = null;
+    if (text.startsWith("AC1:")) {
+      const b64 = text.slice(4).trim();
+      const decoded = decodeURIComponent(escape(atob(b64)));
+      obj = JSON.parse(decoded);
+    } else {
+      obj = JSON.parse(text);
+    }
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return null;
+    const rawW = Array.isArray(obj.favorites?.white) ? obj.favorites.white : (Array.isArray(obj.white) ? obj.white : null);
+    const rawB = Array.isArray(obj.favorites?.black) ? obj.favorites.black : (Array.isArray(obj.black) ? obj.black : null);
+    if (!rawW && !rawB) return null;
+    const validW = getValidFamilyIdSet("w");
+    const validB = getValidFamilyIdSet("b");
+    const cleanW = [];
+    const cleanB = [];
+    if (rawW) {
+      for (const id of rawW) {
+        if (typeof id === "string" && validW.has(id) && !cleanW.includes(id)) cleanW.push(id);
+      }
+    }
+    if (rawB) {
+      for (const id of rawB) {
+        if (typeof id === "string" && validB.has(id) && !cleanB.includes(id)) cleanB.push(id);
+      }
+    }
+    return {
+      white: cleanW,
+      black: cleanB,
+      gambitMode: typeof obj.gambitMode === "boolean" ? obj.gambitMode : null,
+      gambitStyle: ["all", "extreme", "solid"].includes(obj.gambitStyle) ? obj.gambitStyle : null,
+      mateHunter: typeof obj.mateHunter === "boolean" ? obj.mateHunter : null,
+    };
+  }
+
+  function exportRepertoire() {
+    try {
+      const payload = buildRepertoirePayload();
+      const code = encodeRepertoireCode(payload);
+      if (m.repCodeInput) m.repCodeInput.value = code;
+
+      // Download lightweight angchess-repertorio.json
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "angchess-repertorio.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(code).then(
+          () => setRepStatusMessage(N("repExported"), "#81b64c"),
+          () => setRepStatusMessage(N("repExportedNoClip"), "#81b64c")
+        );
+      } else {
+        setRepStatusMessage(N("repExportedNoClip"), "#81b64c");
+      }
+    } catch {
+      setRepStatusMessage(N("repImportInvalid"), "#f87171");
+    }
+  }
+
+  function importRepertoireFromText(rawText) {
+    try {
+      const parsed = decodeRepertoireInput(rawText);
+      if (!parsed) {
+        setRepStatusMessage(N("repImportInvalid"), "#f87171");
+        return false;
+      }
+      favWhite.clear();
+      for (const id of parsed.white) favWhite.add(id);
+      favBlack.clear();
+      for (const id of parsed.black) favBlack.add(id);
+      if (parsed.gambitMode !== null && m.gambitMode) m.gambitMode.checked = parsed.gambitMode;
+      if (parsed.gambitStyle !== null && m.gambitStyle) m.gambitStyle.value = parsed.gambitStyle;
+      if (parsed.mateHunter !== null && m.mateHunterToggle) m.mateHunterToggle.checked = parsed.mateHunter;
+      persistRepertoireToStorage();
+      renderRepertoireUi();
+      setRepStatusMessage(N("repImported", { w: favWhite.size, b: favBlack.size }), "#81b64c");
+      lastAnalysisKey = "";
+      scheduleEvaluation();
+      return true;
+    } catch {
+      setRepStatusMessage(N("repImportInvalid"), "#f87171");
+      return false;
+    }
+  }
+
+  function handleHotkeyAction(action, value) {
+    if (action === "toggleVisuals") {
+      sendToHost("TOGGLE_VISUALS");
+    } else if (action === "toggleGambit" && m.gambitMode) {
+      m.gambitMode.checked = !m.gambitMode.checked;
+      m.gambitMode.dispatchEvent(new Event("change"));
+    } else if (action === "threatScan") {
+      triggerThreatScan();
+    } else if (action === "setArrows" && m.arrowCount) {
+      const n = clampArrowCount(value);
+      m.arrowCount.value = String(n);
+      m.arrowCount.dispatchEvent(new Event("change"));
     }
   }
 
@@ -1231,6 +1758,11 @@
     capsBaselineMap.clear();
     lastAnalysisKey = "";
     queuedSearch = null;
+    wasInGambitBook = false;
+    lastTrapPingFen = "";
+    lastMatePingFen = "";
+    updatePvPreview("", []);
+    sendToHost("THREAT_ARROW", { move: "" });
     window.__angchessPremoveFen = "";
     window.__angchessPremoveSeq = (window.__angchessPremoveSeq || 0) + 1;
     stopCurrentSearch();
@@ -1286,10 +1818,14 @@
       }
 
       setSourceStatus("external", { text: msg.diagnostic });
+      sendToHost("THREAT_ARROW", { move: "" });
+      syncHangingPieces(msg.fen);
       if (m.autoPlay.checked && searchState === "idle") {
         setAutoPlayStatus("waitingPlay", "ready");
       }
       scheduleEvaluation();
+    } else if (msg.type === "HOTKEY_ACTION") {
+      handleHotkeyAction(msg.action, msg.value);
     } else if (msg.type === "VISUALS_STATE") {
       syncVisualsUi(msg.visible !== false);
     } else if (msg.type === "CAPS2_VISIBILITY") {
@@ -1428,11 +1964,86 @@
     scheduleEvaluation();
   });
   m.gambitMode?.addEventListener("change", () => {
-    saveSettings();
+    persistRepertoireToStorage();
     lastAnalysisKey = "";
+    if (!m.gambitMode.checked) wasInGambitBook = false;
     sendToHost("CLEAR_HIGHLIGHTS");
     scheduleEvaluation();
   });
+  m.gambitStyle?.addEventListener("change", () => {
+    persistRepertoireToStorage();
+    lastAnalysisKey = "";
+    scheduleEvaluation();
+  });
+  m.mateHunterToggle?.addEventListener("change", () => {
+    persistRepertoireToStorage();
+    lastAnalysisKey = "";
+    scheduleEvaluation();
+  });
+  m.repTabWhite?.addEventListener("click", () => {
+    activeRepSide = "w";
+    renderRepertoireUi();
+  });
+  m.repTabBlack?.addEventListener("click", () => {
+    activeRepSide = "b";
+    renderRepertoireUi();
+  });
+  m.repSelectAll?.addEventListener("click", () => {
+    const target = activeRepSide === "b" ? favBlack : favWhite;
+    const fams = globalThis.__angchessGambitBook?.getFamilies?.(activeRepSide, activeLang) ?? [];
+    for (const f of fams) target.add(f.id);
+    repFeedbackMessage = null;
+    persistRepertoireToStorage();
+    renderRepertoireUi();
+    lastAnalysisKey = "";
+    scheduleEvaluation();
+  });
+  m.repClearAll?.addEventListener("click", () => {
+    const target = activeRepSide === "b" ? favBlack : favWhite;
+    target.clear();
+    repFeedbackMessage = null;
+    persistRepertoireToStorage();
+    renderRepertoireUi();
+    lastAnalysisKey = "";
+    scheduleEvaluation();
+  });
+  m.repExportBtn?.addEventListener("click", exportRepertoire);
+  m.repImportBtn?.addEventListener("click", () => {
+    const typed = m.repCodeInput?.value?.trim() || "";
+    if (typed) {
+      importRepertoireFromText(typed);
+    } else {
+      m.repFileInput?.click();
+    }
+  });
+  m.repCodeInput?.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      importRepertoireFromText(m.repCodeInput.value);
+    }
+  });
+  m.repFileInput?.addEventListener("change", () => {
+    const file = m.repFileInput.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = String(reader.result ?? "");
+      if (m.repCodeInput) m.repCodeInput.value = "";
+      importRepertoireFromText(content);
+    };
+    reader.readAsText(file);
+    m.repFileInput.value = "";
+  });
+  m.evalBarToggle?.addEventListener("change", () => {
+    saveSettings();
+    emitEvalBarPayload(lastEvalBarPayload);
+  });
+  m.hangingPiecesToggle?.addEventListener("change", () => {
+    saveSettings();
+    syncHangingPieces(currentFen);
+  });
+  m.threatCheckBtn?.addEventListener("click", triggerThreatScan);
+  m.tacticalSoundToggle?.addEventListener("change", saveSettings);
 
   for (const inp of paceInputs) {
     inp.addEventListener("change", () => {
@@ -1441,6 +2052,10 @@
       saveSettings();
       lastAnalysisKey = "";
       const hashCmd = "setoption name Hash value " + prof.hashMb;
+      if (prof.id === "deep" && !isMaiaEngine() && m.depth) {
+        m.depth.value = String(clampNumber(18, Number(m.depth.min), Number(m.depth.max)));
+        syncRangeLabels();
+      }
       if (isMaiaEngine()) {
         mainBridge?.postMessage({ type: "SET_MOBILE_LITE", mobileLite: prof.mobileLite });
         safetyBridge?.postMessage({ engine: "stockfish", type: "SF_CMD", uci: hashCmd });
@@ -1465,9 +2080,20 @@
     sendToHost("SET_HOTKEY", { enabled: !!m.visualsHotkey.checked });
   });
   window.addEventListener("keydown", (ev) => {
-    if (!m.visualsHotkey?.checked || !ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.code !== "KeyX") return;
-    ev.preventDefault();
-    sendToHost("TOGGLE_VISUALS");
+    if (!m.visualsHotkey?.checked || !ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+    if (ev.code === "KeyA" || ev.code === "KeyX") {
+      ev.preventDefault();
+      handleHotkeyAction("toggleVisuals");
+    } else if (ev.code === "KeyG") {
+      ev.preventDefault();
+      handleHotkeyAction("toggleGambit");
+    } else if (ev.code === "KeyT") {
+      ev.preventDefault();
+      handleHotkeyAction("threatScan");
+    } else if (/^Digit[1-4]$/.test(ev.code)) {
+      ev.preventDefault();
+      handleHotkeyAction("setArrows", Number(ev.code.slice(-1)));
+    }
   });
 
   m.collapse.addEventListener("click", (ev) => {
@@ -1545,8 +2171,8 @@
         shieldPhase = "idle";
         mainBridge = createEngineBridge(sessionId);
         safetyBridge = createEngineBridge(sessionId);
-        safetyBridge.postMessage({ engine: "stockfish", type: "SF_INIT", hashMb: prof.hashMb });
-        mainBridge.postMessage({ type: "INIT", elo: getAnalysisEloSettings().elo, mobileLite: prof.mobileLite });
+        safetyBridge.postMessage({ engine: "stockfish", type: "SF_INIT", hashMb: prof.hashMb, threads: prof.threads });
+        mainBridge.postMessage({ type: "INIT", elo: getAnalysisEloSettings().elo, mobileLite: false });
         return;
       }
       maiaReady = false;
@@ -1554,7 +2180,7 @@
       window.__angchessMaiaFailed = false;
       window.__angchessMaiaOpeningFallback = false;
       mainBridge = createEngineBridge(sessionId);
-      mainBridge.postMessage({ engine: "stockfish", type: "SF_INIT", hashMb: prof.hashMb });
+      mainBridge.postMessage({ engine: "stockfish", type: "SF_INIT", hashMb: prof.hashMb, threads: prof.threads });
     } catch (err) {
       searchState = "error";
       setStatus("bootError", "error");
@@ -1588,6 +2214,45 @@
 
   function handleEnginePayload(payload) {
     if (!payload || typeof payload !== "object") return;
+
+    if (payload.type === "SF_THREAT_RESULT") {
+      if (payload.requestId === threatSeq && isValidUci(payload.move)) {
+        sendToHost("THREAT_ARROW", { move: payload.move });
+      }
+      return;
+    }
+
+    if (payload.type === "SF_MATE_RESULT") {
+      if (
+        payload.requestId === mateCheckSeq &&
+        m.mateHunterToggle?.checked !== false &&
+        Number.isFinite(payload.mateIn) &&
+        payload.mateIn >= 1 &&
+        payload.mateIn <= 6 &&
+        isValidUci(payload.move) &&
+        currentFen &&
+        applySideOverride(currentFen) === payload.fen
+      ) {
+        const fen = payload.fen;
+        const mateMove = payload.move;
+        const mateIn = Math.round(payload.mateIn);
+        const san = uciToSan(fen, mateMove);
+        const mergedMoves = [mateMove, ...maiaCandidates.filter((u) => u !== mateMove)].slice(0, requestedArrowCount);
+        const entries = buildArrowEntries(fen, mateMove, mergedMoves, null, requestedArrowCount);
+        sendToHost("HIGHLIGHT_MOVES", {
+          moves: entries.length ? entries.map((e) => e.uci) : [mateMove],
+          entries,
+          gambitMeta: null,
+        });
+        setStatus("mateFoundBadge", "ready", { n: mateIn });
+        setSourceStatus("mateFoundSource", { n: mateIn, san });
+        if (lastMatePingFen !== fen) {
+          lastMatePingFen = fen;
+          playTacticalPing("mate");
+        }
+      }
+      return;
+    }
 
     if (payload.type === "SF_PREMOVE_RESULT") {
       if (
@@ -1708,7 +2373,14 @@
     if (line.startsWith("info ") && searchState === "analyzing") {
       if (!isMaiaEngine()) {
         const evalEntry = parseEvalInfo(line);
-        if (evalEntry) directSfCollector?.add(evalEntry);
+        if (evalEntry) {
+          directSfCollector?.add(evalEntry);
+          if (evalEntry.rank === 1) {
+            emitEvalBarFromScore(evalEntry, activeAnalyzeFen);
+            const pvM = /\bpv\s+([a-h][1-8][a-h][1-8][qrbn]?(?:\s+[a-h][1-8][a-h][1-8][qrbn]?)*)/.exec(line);
+            if (pvM) updatePvPreview(activeAnalyzeFen, pvM[1].trim().split(/\s+/));
+          }
+        }
       }
       const parsed = parseMaiaInfoLine(line, maiaCandidateTarget);
       if (parsed) {
@@ -1721,6 +2393,7 @@
             const turn = activeAnalyzeFen.split(/\s+/)[1];
             const wdlWhitePov = turn === "b" ? { white: l, draw: d, black: w } : { white: w, draw: d, black: l };
             updateWdlBar(wdlWhitePov);
+            emitEvalBarFromWdl(wdlWhitePov);
             maiaTurnWdlWin = capsWdlToWinPct(wdlWhitePov, turn);
             capsStoreBaseline(activeAnalyzeFen, maiaTurnWdlWin, parsed.move, null);
           }
@@ -1738,6 +2411,21 @@
       }
       if (!isMaiaEngine() && directSfCollector) {
         capsRecordCollectorEval(activeAnalyzeFen, directSfCollector);
+        if (m.mateHunterToggle?.checked !== false) {
+          const cleanMate = findCleanMateInEvals(directSfCollector.snapshot());
+          if (cleanMate) {
+            const san = uciToSan(activeAnalyzeFen, cleanMate.move);
+            const fallbackMoves = extractUniqueMoves(best, maiaPvMap, requestedArrowCount).filter((u) => u !== cleanMate.move);
+            const ordered = [cleanMate.move, ...fallbackMoves].slice(0, requestedArrowCount);
+            setSourceStatus("mateFoundSource", { n: cleanMate.mateIn, san });
+            if (lastMatePingFen !== activeAnalyzeFen) {
+              lastMatePingFen = activeAnalyzeFen;
+              playTacticalPing("mate");
+            }
+            completeAnalysis(cleanMate.move, ordered, "mateFoundBadge", { n: cleanMate.mateIn }, null, true);
+            return;
+          }
+        }
       }
       if (isMaiaEngine() && !window.__angchessMaiaOpeningFallback) {
         runSinglePassSafety(best);
@@ -1778,6 +2466,31 @@
     if (sfCollector) capsRecordCollectorEval(activeAnalyzeFen, sfCollector);
     const sfEvals = sfCollector ? sfCollector.snapshot() : new Map();
     const rank1 = [...sfEvals.values()].find((e) => e.rank === 1) ?? sfEvals.get(sfBest) ?? null;
+    if (rank1) emitEvalBarFromScore(rank1, activeAnalyzeFen);
+
+    // Mate Hunter (M1-M6): Stockfish radar overrides Maia with absolute priority on clean forced mates
+    const cleanMate = m.mateHunterToggle?.checked !== false ? findCleanMateInEvals(sfEvals) : null;
+    if (cleanMate) {
+      const san = uciToSan(activeAnalyzeFen, cleanMate.move);
+      const secondary = [
+        ...[...sfEvals.values()].sort((a, b) => a.rank - b.rank).map((e) => e.move),
+        ...maiaCandidates,
+      ].filter((u) => isValidUci(u) && u !== cleanMate.move);
+      const mateArrows = [cleanMate.move, ...secondary].slice(0, requestedArrowCount);
+      shieldPhase = "idle";
+      if (window.__angchessAnalyzeStartMs > 0) {
+        window.__angchessLastLatencyMs = Math.max(1, Math.round(performance.now() - window.__angchessAnalyzeStartMs));
+      }
+      if (searchState === "analyzing" && lastAnalysisKey === buildAnalysisKey(applySideOverride(currentFen))) {
+        setSourceStatus("mateFoundSource", { n: cleanMate.mateIn, san });
+        if (lastMatePingFen !== activeAnalyzeFen) {
+          lastMatePingFen = activeAnalyzeFen;
+          playTacticalPing("mate");
+        }
+      }
+      completeAnalysis(cleanMate.move, mateArrows, "mateFoundBadge", { n: cleanMate.mateIn }, null, true);
+      return;
+    }
 
     let safeMoves = [];
     if (rank1 && Number.isFinite(rank1.scoreCp)) {
@@ -1848,7 +2561,19 @@
       if (window.__angchessAnalyzeStartMs > 0) {
         window.__angchessLastLatencyMs = Math.max(1, Math.round(performance.now() - window.__angchessAnalyzeStartMs));
       }
+      const fenForMate = activeAnalyzeFen;
       completeAnalysis(maiaCandidates[0] || bestMaiaUci, maiaCandidates.slice(0, requestedArrowCount), "maiaInstant");
+      if (m.mateHunterToggle?.checked !== false && sfShieldReady && safetyBridge && fenForMate) {
+        const reqId = ++mateCheckSeq;
+        safetyBridge.postMessage({
+          engine: "stockfish",
+          type: "SF_MATE_CHECK",
+          fen: fenForMate,
+          depth: 12,
+          movetime: 55,
+          requestId: reqId,
+        });
+      }
       return;
     }
 
@@ -1930,11 +2655,13 @@
     };
 
     if (gambitHit && isValidUci(gambitHit.bestMove)) {
-      const shortLabel = String(gambitHit.trapAlert || gambitHit.name || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+      const baseLabel = String(gambitHit.trapAlert || gambitHit.name || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+      const labelText = (gambitHit.isFavorite && !gambitHit.trapAlert ? "★ " : "") + (baseLabel || String(gambitHit.name || ""));
       pushEntry(gambitHit.bestMove, {
         isGambit: true,
         isTrap: !!gambitHit.trapAlert,
-        gambitName: shortLabel || String(gambitHit.name || ""),
+        isFavorite: !!gambitHit.isFavorite,
+        gambitName: labelText,
       });
     }
 
@@ -1961,7 +2688,7 @@
     activeGambitHit = null;
     shieldPhase = "idle";
     sfCollector = null;
-    directSfCollector = !isMaiaEngine(cfg) ? createPvCollector(requestedArrowCount) : null;
+    directSfCollector = !isMaiaEngine(cfg) ? createPvCollector(Math.max(3, requestedArrowCount)) : null;
     activeTacticMode = normalizeTacticMode(req.tacticMode);
     searchState = "analyzing";
     lastAnalysisKey = buildAnalysisKey(req.fen, req);
@@ -1970,9 +2697,12 @@
 
     let specialHit = null;
     try {
+      const style = m.gambitStyle?.value || "all";
+      const turnSide = req.fen.trim().split(/\s+/)[1] === "b" ? "b" : "w";
+      const activeFavs = turnSide === "b" ? favBlack : favWhite;
       const trapHit = globalThis.__angchessGambitBook?.lookupTrap?.(Chess, req.fen, activeLang) ?? null;
       const gambitHit = !trapHit && m.gambitMode?.checked
-        ? (globalThis.__angchessGambitBook?.pickMove?.(Chess, req.fen, requestedArrowCount, activeLang) ?? null)
+        ? (globalThis.__angchessGambitBook?.pickMove?.(Chess, req.fen, requestedArrowCount, activeLang, style, activeFavs) ?? null)
         : null;
       specialHit = trapHit || gambitHit;
     } catch (err) {
@@ -1982,22 +2712,30 @@
 
     if (specialHit && isValidUci(specialHit.bestMove)) {
       activeGambitHit = specialHit;
+      wasInGambitBook = true;
       if (capsPendingMove && capsPendingMove.fenBefore !== req.fen) {
         capsOnTurnEvaluated(req.fen, capsPendingMove.winBefore, specialHit.bestMove, null);
       } else {
         capsStoreBaseline(req.fen, 55, specialHit.bestMove, null);
       }
       window.__angchessLastLatencyMs = Math.max(1, Math.round(performance.now() - window.__angchessAnalyzeStartMs));
-      const shortLabel = String(specialHit.trapAlert || specialHit.name || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+      const baseShortLabel = String(specialHit.trapAlert || specialHit.name || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+      const favLabel = (specialHit.isFavorite && !specialHit.trapAlert ? "★ " : "") + (baseShortLabel || String(specialHit.name || ""));
       const gambitMeta = {
         isGambit: !!specialHit.isGambit || !!specialHit.trapAlert,
         isTrap: !!specialHit.trapAlert,
-        label: shortLabel || String(specialHit.name || ""),
+        isFavorite: !!specialHit.isFavorite,
+        label: favLabel,
       };
       if (specialHit.trapAlert) {
         activeTrapFen = req.fen;
-        setSourceStatus("trapAlertBanner", { trap: specialHit.trapAlert });
+        const punishSan = uciToSan(req.fen, specialHit.bestMove);
+        setSourceStatus("trapPunishBanner", { trap: specialHit.trapAlert, san: punishSan });
         syncAccuracyWindow();
+        if (lastTrapPingFen !== req.fen) {
+          lastTrapPingFen = req.fen;
+          playTacticalPing("trap");
+        }
       } else if (activeTrapFen) {
         activeTrapFen = "";
         syncAccuracyWindow();
@@ -2019,7 +2757,7 @@
           specialHit.bestMove,
           specialHit.moves,
           specialHit.trapAlert ? "trapRadarStatus" : "gambitMove",
-          specialHit.trapAlert ? { trap: specialHit.trapAlert } : { name: specialHit.name },
+          specialHit.trapAlert ? { trap: specialHit.trapAlert } : { name: (specialHit.isFavorite ? "★ " : "") + specialHit.name },
           gambitMeta
         );
         return;
@@ -2030,16 +2768,23 @@
         setStatus(
           specialHit.trapAlert ? "trapRadarStatus" : "gambitMove",
           "ready",
-          specialHit.trapAlert ? { trap: specialHit.trapAlert } : { name: specialHit.name }
+          specialHit.trapAlert ? { trap: specialHit.trapAlert } : { name: (specialHit.isFavorite ? "★ " : "") + specialHit.name }
         );
         searchState = "loading";
         lastAnalysisKey = "";
         return;
       }
       // Engine IS ready and Autoplay is OFF: continue running engine so #2, #3, #4 engine moves merge seamlessly!
-    } else if (activeTrapFen) {
-      activeTrapFen = "";
-      syncAccuracyWindow();
+    } else {
+      if (activeTrapFen) {
+        activeTrapFen = "";
+        syncAccuracyWindow();
+      }
+      if (wasInGambitBook && m.gambitMode?.checked) {
+        wasInGambitBook = false;
+        const moveNum = Number(req.fen.trim().split(/\s+/)[5]) || 1;
+        setSourceStatus("outOfBook", { move: moveNum });
+      }
     }
 
     if (!engineReady) {
@@ -2072,7 +2817,7 @@
       setStatus(
         activeGambitHit.trapAlert ? "trapRadarStatus" : "gambitMove",
         "ready",
-        activeGambitHit.trapAlert ? { trap: activeGambitHit.trapAlert } : { name: activeGambitHit.name }
+        activeGambitHit.trapAlert ? { trap: activeGambitHit.trapAlert } : { name: (activeGambitHit.isFavorite ? "★ " : "") + activeGambitHit.name }
       );
     }
     applyUciEloOptions(req);
@@ -2100,18 +2845,19 @@
         engine: "stockfish",
         type: "SF_ANALYZE",
         fen: req.fen,
-        depth: openingSfFallback ? Math.min(10, Number(req.depth) || 10) : req.depth,
-        multipv: requestedArrowCount,
+        depth: openingSfFallback ? Math.min(12, Number(req.depth) || 12) : req.depth,
+        multipv: Math.max(3, requestedArrowCount),
         limitStrength: openingSfFallback ? true : !!(cfg.limitStrength && req.limitStrength),
         elo: req.elo,
       });
     }
   }
 
-  function completeAnalysis(bestUci, movesList, statusKey, statusParams = {}, visualMeta = null) {
+  function completeAnalysis(bestUci, movesList, statusKey, statusParams = {}, visualMeta = null, forceAbsoluteBest = false) {
     clearTimeout(window.__angchessWatchdog);
     const matchesBoard = searchState === "analyzing" && lastAnalysisKey === buildAnalysisKey(applySideOverride(currentFen));
-    const gambitForPos = activeGambitHit && activeAnalyzeFen === applySideOverride(currentFen) ? activeGambitHit : null;
+    const rawGambitForPos = activeGambitHit && activeAnalyzeFen === applySideOverride(currentFen) ? activeGambitHit : null;
+    const gambitForPos = forceAbsoluteBest ? null : rawGambitForPos;
     const effectiveBest = gambitForPos && isValidUci(gambitForPos.bestMove) ? gambitForPos.bestMove : bestUci;
 
     if (matchesBoard && isValidUci(effectiveBest)) {
@@ -2142,11 +2888,12 @@
     } else {
       searchState = "idle";
       const ok = matchesBoard && isValidUci(effectiveBest);
+      const favPrefix = gambitForPos?.isFavorite && !gambitForPos?.trapAlert ? "★ " : "";
       const finalKey = ok && gambitForPos
         ? (gambitForPos.trapAlert ? "trapRadarStatus" : "gambitMove")
         : (ok ? statusKey : "ready");
       const finalParams = ok && gambitForPos
-        ? (gambitForPos.trapAlert ? { trap: gambitForPos.trapAlert } : { name: gambitForPos.name })
+        ? (gambitForPos.trapAlert ? { trap: gambitForPos.trapAlert } : { name: favPrefix + gambitForPos.name })
         : (ok ? statusParams : {});
       setStatus(finalKey, "ready", finalParams);
     }
@@ -2193,8 +2940,8 @@
         engine: "stockfish",
         type: "SF_PREMOVE_CHECK",
         fens,
-        depth: prof.premoveDepth || 9,
-        movetime: prof.premoveMovetime || 55,
+        depth: prof.premoveDepth || 10,
+        movetime: prof.premoveMovetime || 65,
         maxReplies,
         requestId: seq,
       });
@@ -2279,7 +3026,8 @@
     const req = explicit ?? { depth: Number(m.depth.value), arrowCount: clampArrowCount(m.arrowCount.value), engineId: selectedEngineId, ...getAnalysisEloSettings() };
     const cfg = getEngineConfig(req.engineId);
     const eloKey = cfg.elo.required || req.limitStrength ? req.elo : "full";
-    const gmKey = (m.gambitMode?.checked ? "gm1" : "gm0") + (m.openingBook?.checked ? "ob1" : "ob0");
+    const favKey = [...favWhite].sort().join(",") + "/" + [...favBlack].sort().join(",");
+    const gmKey = (m.gambitMode?.checked ? "gm1" : "gm0") + (m.openingBook?.checked ? "ob1" : "ob0") + (m.mateHunterToggle?.checked !== false ? "mh1" : "mh0") + "|gs" + (m.gambitStyle?.value || "all") + "|fv" + favKey;
     return fen + "|" + req.engineId + "|" + req.depth + "|" + clampArrowCount(req.arrowCount) + "|" + eloKey + "|" + (isMaiaEngine(cfg) ? normalizeTacticMode(req.tacticMode) : "uci") + "|" + getSelectedProfileId() + "|" + gmKey;
   }
 
@@ -2512,6 +3260,7 @@
     syncTacticHint();
     updateTacticStatus();
     syncVisualsUi(window.__angchessVisualsVisible !== false);
+    renderRepertoireUi();
     if (window.__angchessLastWdl) updateWdlBar(window.__angchessLastWdl);
   }
 
@@ -2660,6 +3409,13 @@
           adaptiveClock: !!m.adaptiveClock?.checked,
           openingBook: !!m.openingBook?.checked,
           gambitMode: !!m.gambitMode?.checked,
+          gambitStyle: m.gambitStyle?.value || "all",
+          mateHunter: m.mateHunterToggle?.checked !== false,
+          favWhite: [...favWhite],
+          favBlack: [...favBlack],
+          evalBar: m.evalBarToggle?.checked !== false,
+          hangingPieces: m.hangingPiecesToggle?.checked !== false,
+          tacticalSound: m.tacticalSoundToggle?.checked !== false,
           visualsHotkey: !!m.visualsHotkey?.checked,
           maiaProfile: getSelectedProfileId(),
           arrowCount: clampArrowCount(m.arrowCount.value),
@@ -2679,6 +3435,19 @@
     if (m.adaptiveClock) m.adaptiveClock.checked = saved.adaptiveClock !== false;
     if (m.openingBook) m.openingBook.checked = saved.openingBook === true;
     if (m.gambitMode) m.gambitMode.checked = saved.gambitMode === true;
+    if (m.gambitStyle) m.gambitStyle.value = ["all", "extreme", "solid"].includes(saved.gambitStyle) ? saved.gambitStyle : "all";
+    if (m.mateHunterToggle) m.mateHunterToggle.checked = saved.mateHunter !== false;
+    if (Array.isArray(saved.favWhite)) {
+      favWhite.clear();
+      for (const id of saved.favWhite) if (typeof id === "string") favWhite.add(id);
+    }
+    if (Array.isArray(saved.favBlack)) {
+      favBlack.clear();
+      for (const id of saved.favBlack) if (typeof id === "string") favBlack.add(id);
+    }
+    if (m.evalBarToggle) m.evalBarToggle.checked = saved.evalBar !== false;
+    if (m.hangingPiecesToggle) m.hangingPiecesToggle.checked = saved.hangingPieces !== false;
+    if (m.tacticalSoundToggle) m.tacticalSoundToggle.checked = saved.tacticalSound !== false;
     if (m.visualsHotkey) m.visualsHotkey.checked = saved.visualsHotkey !== false;
     if (m.capsWindowToggle) m.capsWindowToggle.checked = saved.capsWindow === true;
     capsPaceMode = normalizeCapsPaceMode(saved.capsPace);
@@ -2687,19 +3456,15 @@
     let initialProfile = "blitz";
     if (Object.hasOwn(MAIA_PROFILES, saved.maiaProfile)) {
       initialProfile = saved.maiaProfile;
-    } else if (saved.mobileMode === true) {
-      initialProfile = "mobile";
     } else if (saved.maiaPace === "bullet" || saved.bulletMode === true) {
       initialProfile = "bullet";
-    } else if (!Object.hasOwn(saved, "maiaProfile") && !Object.hasOwn(saved, "mobileMode") && !Object.hasOwn(saved, "maiaPace") && detectTouchDevice()) {
-      initialProfile = "mobile";
     }
     for (const inp of paceInputs) inp.checked = inp.value === initialProfile;
 
     const sp = Object.hasOwn(AUTOPLAY_SPEEDS, saved.autoPlaySpeed) ? saved.autoPlaySpeed : DEFAULT_SPEED;
     for (const inp of speedInputs) inp.checked = inp.value === sp;
     m.customSpeed.value = String(clampNumber(saved.customSpeedSeconds ?? 5, 0, 30));
-    m.arrowCount.value = String(clampArrowCount(saved.arrowCount ?? 1));
+    m.arrowCount.value = String(clampArrowCount(saved.arrowCount ?? 3));
     syncSpeedGroup();
     syncArrowCountUi();
     setAutoPlayStatus(m.autoPlay.checked ? "waitingPlay" : "stopped", m.autoPlay.checked ? "ready" : "");
@@ -2914,8 +3679,11 @@
   }
   initEngines();
   setTimeout(() => {
-    try { globalThis.__angchessGambitBook?.ensureCompiled?.(Chess); } catch {}
-  }, 50);
+    try {
+      globalThis.__angchessGambitBook?.ensureCompiled?.(Chess);
+      loadRepertoireFromStorage();
+    } catch {}
+  }, 40);
 })();
 
 /*! Bundled license information:

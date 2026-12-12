@@ -1,7 +1,7 @@
 (() => {
   const TARGET_OFFSCREEN = "angchess-offscreen";
   const TARGET_PANEL = "angchess-panel";
-  const LRU_MAX_ENTRIES = 64;
+  const LRU_MAX_ENTRIES = 512;
 
   const lruCache = new Map();
 
@@ -214,14 +214,18 @@
   let sfRequestId = 0;
   let sfActiveCacheKey = "";
   let sfPendingLines = [];
-  let sfMode = "idle"; // "idle" | "analyze" | "premove" | "maia_fallback"
+  let sfMode = "idle"; // "idle" | "analyze" | "premove" | "maia_fallback" | "threat" | "mate_check"
   let sfSearching = false;
   let sfFenceCount = 0;
   let sfPendingTask = null;
   let sfPremoveQueue = null;
+  let sfThreatMeta = null;
+  let sfMateCheckMeta = null;
   let sfMaiaFallbackMeta = null;
-  let sfHashMb = 16;
+  let sfHashMb = 64;
   let sfAppliedHashMb = null;
+  let sfThreads = Math.max(1, Math.min(4, Math.floor((globalThis.navigator?.hardwareConcurrency || 4) / 2) || 2));
+  let sfSupportsThreads = false;
   const sfInitWaiters = new Set();
 
   function resetSfWorker() {
@@ -234,8 +238,11 @@
     sfFenceCount = 0;
     sfPendingTask = null;
     sfPremoveQueue = null;
+    sfThreatMeta = null;
+    sfMateCheckMeta = null;
     sfMaiaFallbackMeta = null;
     sfAppliedHashMb = null;
+    sfSupportsThreads = false;
     sfRequestId++;
     sfActiveCacheKey = "";
     sfPendingLines = [];
@@ -326,10 +333,17 @@
         const raw = String(event.data ?? "");
         const lines = raw.split(/\r?\n/).filter(Boolean);
         for (const line of lines) {
+          if (line.startsWith("option name Threads ")) {
+            sfSupportsThreads = true;
+            continue;
+          }
           if (line === "uciok") {
-            if (Number.isFinite(sfHashMb) && sfHashMb > 0) {
-              sfWorker.postMessage(`setoption name Hash value ${sfHashMb}`);
-              sfAppliedHashMb = sfHashMb;
+            const targetHash = Number.isFinite(sfHashMb) && sfHashMb > 0 ? sfHashMb : 64;
+            sfWorker.postMessage(`setoption name Hash value ${targetHash}`);
+            sfAppliedHashMb = targetHash;
+            if (sfSupportsThreads) {
+              const threads = Math.max(1, Math.min(4, Number(sfThreads) || 2));
+              sfWorker.postMessage(`setoption name Threads value ${threads}`);
             }
             sfWorker.postMessage("isready");
             continue;
@@ -387,6 +401,48 @@
               maiaSession = "";
               maiaActiveFen = "";
               maiaFallbackActive = false;
+            }
+            continue;
+          }
+
+          if (sfMode === "mate_check" && sfMateCheckMeta) {
+            const mateMatch = line.match(/\bscore\s+mate\s+(-?\d+)\b/);
+            if (mateMatch) {
+              const mVal = Number(mateMatch[1]);
+              if (Number.isFinite(mVal)) {
+                sfMateCheckMeta.mateIn = mVal;
+              }
+            }
+            if (line.startsWith("bestmove ")) {
+              sfSearching = false;
+              const mm = sfMateCheckMeta;
+              sfMateCheckMeta = null;
+              sfMode = "idle";
+              const bm = line.match(/^bestmove\s+(\S+)/)?.[1] ?? "";
+              const cleanMate = mm.mateIn >= 1 && mm.mateIn <= 6 ? mm.mateIn : 0;
+              sendToPanel(mm.session, {
+                type: "SF_MATE_RESULT",
+                requestId: mm.requestId,
+                fen: mm.fen,
+                move: cleanMate > 0 && bm && bm !== "(none)" ? bm : "",
+                mateIn: cleanMate,
+              });
+            }
+            continue;
+          }
+
+          if (sfMode === "threat" && sfThreatMeta) {
+            if (line.startsWith("bestmove ")) {
+              sfSearching = false;
+              const tm = sfThreatMeta;
+              sfThreatMeta = null;
+              sfMode = "idle";
+              const bm = line.match(/^bestmove\s+(\S+)/)?.[1] ?? "";
+              sendToPanel(tm.session, {
+                type: "SF_THREAT_RESULT",
+                requestId: tm.requestId,
+                move: bm && bm !== "(none)" ? bm : "",
+              });
             }
             continue;
           }
@@ -484,6 +540,10 @@
         if (Number.isFinite(reqHash) && reqHash > 0) {
           sfHashMb = Math.round(reqHash);
         }
+        const reqThreads = Number(cmd.threads);
+        if (Number.isFinite(reqThreads) && reqThreads > 0) {
+          sfThreads = Math.max(1, Math.min(8, Math.round(reqThreads)));
+        }
       }
       if (!ensureStockfishWorker(session, cmd.type === "SF_INIT" && cmd.restart === true)) return;
 
@@ -513,6 +573,8 @@
         sfActiveCacheKey = "";
         sfPendingLines = [];
         sfPremoveQueue = null;
+        sfThreatMeta = null;
+        sfMateCheckMeta = null;
         sfPendingTask = null;
         sfMode = "idle";
         if (sfReady && sfSearching) {
@@ -520,6 +582,38 @@
           try { sfWorker.postMessage("stop"); } catch {}
           try { sfWorker.postMessage("isready"); } catch {}
         }
+        return;
+      }
+
+      if (cmd.type === "SF_MATE_CHECK") {
+        if (!cmd.fen || sfMode === "analyze" || sfMode === "maia_fallback") return;
+        const reqId = cmd.requestId ?? (++sfRequestId);
+        scheduleSfTask(session, () => {
+          sfMateCheckMeta = { session, requestId: reqId, fen: cmd.fen, mateIn: 0 };
+          sfMode = "mate_check";
+          sfSession = session;
+          sfSearching = true;
+          sfWorker.postMessage("setoption name UCI_LimitStrength value false");
+          sfWorker.postMessage("setoption name MultiPV value 1");
+          sfWorker.postMessage(`position fen ${cmd.fen}`);
+          sfWorker.postMessage(`go depth ${Math.max(8, Math.min(14, Number(cmd.depth) || 12))} movetime ${Math.max(30, Math.min(120, Number(cmd.movetime) || 55))}`);
+        });
+        return;
+      }
+
+      if (cmd.type === "SF_THREAT_SCAN") {
+        if (!cmd.fen || sfMode === "analyze") return;
+        const reqId = cmd.requestId ?? (++sfRequestId);
+        scheduleSfTask(session, () => {
+          sfThreatMeta = { session, requestId: reqId };
+          sfMode = "threat";
+          sfSession = session;
+          sfSearching = true;
+          sfWorker.postMessage("setoption name UCI_LimitStrength value false");
+          sfWorker.postMessage("setoption name MultiPV value 1");
+          sfWorker.postMessage(`position fen ${cmd.fen}`);
+          sfWorker.postMessage(`go depth ${Math.max(6, Math.min(12, Number(cmd.depth) || 8))} movetime ${Math.max(40, Math.min(180, Number(cmd.movetime) || 95))}`);
+        });
         return;
       }
 
@@ -536,8 +630,8 @@
           requestId: cmd.requestId,
           fens,
           idx: 0,
-          depth: Math.max(6, Math.min(12, Number(cmd.depth) || 9)),
-          movetime: Math.max(25, Math.min(120, Number(cmd.movetime) || 55)),
+          depth: Math.max(6, Math.min(14, Number(cmd.depth) || 10)),
+          movetime: Math.max(25, Math.min(150, Number(cmd.movetime) || 65)),
           commonMove: "",
           currentCacheKey: ""
         };
@@ -552,6 +646,8 @@
 
       if (cmd.type === "SF_ANALYZE") {
         sfPremoveQueue = null;
+        sfThreatMeta = null;
+        sfMateCheckMeta = null;
         sfMaiaFallbackMeta = null;
         sfRequestId++;
         const reqId = cmd.requestId ?? sfRequestId;
@@ -630,6 +726,8 @@
     if (cmd.type === "NEW_GAME") {
       lruCache.clear();
       sfPremoveQueue = null;
+      sfThreatMeta = null;
+      sfMateCheckMeta = null;
       sfMaiaFallbackMeta = null;
       sfPendingTask = null;
       sfActiveCacheKey = "";

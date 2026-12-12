@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "AngChess",
-  "description": "AngChess v3.0 Tactical HUD: motor híbrido local Maia 3 + Stockfish en pasada única, optimizado para móviles (Lemur) y PC.",
-  "version": "3.0.0",
+  "name": "AngChess Desktop",
+  "description": "AngChess Desktop v1.0.2 Tactical HUD: motor híbrido local Maia 3 + Stockfish 19 (Cazador de Mates M1-M6, 64 MB Hash, MultiPV 3), CAPS2 en vivo y selector de repertorio de 650+ gambitos.",
+  "version": "1.0.2",
   "minimum_chrome_version": "120",
   "icons": {
     "16": "icons/icon16.png",
@@ -18,7 +18,8 @@
     "default_title": "AngChess"
   },
   "permissions": [
-    "offscreen"
+    "offscreen",
+    "storage"
   ],
   "background": {
     "service_worker": "background.js"

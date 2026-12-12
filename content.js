@@ -378,6 +378,14 @@
     let activeMoves = [];
     let activeArrowEntries = [];
     let activeArrowMeta = null;
+    let evalBarVisible = true;
+    let latestEvalData = null;
+    let evalBarHost = null;
+    let hangingVisible = true;
+    let latestHangingItems = [];
+    let hangingHost = null;
+    let activeThreatMove = "";
+    let threatHost = null;
     let redrawRaf = 0;
     let lastFen = "";
     let collapsed = false;
@@ -831,8 +839,12 @@
         window.__angchessVisualsEnabled = typeof msg.visible === "boolean" ? msg.visible : !window.__angchessVisualsEnabled;
         if (window.__angchessVisualsEnabled) {
           renderArrows(activeMoves, !!window.__angchessArrowPremove, activeArrowMeta, activeArrowEntries);
+          renderEvalBar();
+          renderHangingPieces();
+          renderThreatArrow();
         } else {
           clearArrows(false);
+          clearAuxOverlays(false);
         }
         sendToPanel("VISUALS_STATE", { visible: window.__angchessVisualsEnabled });
       } else if (msg.type === "SET_HOTKEY") {
@@ -853,11 +865,22 @@
           capsPos = norm;
           updateCaps2Layout();
         }
+      } else if (msg.type === "EVAL_BAR_UPDATE") {
+        evalBarVisible = msg.visible !== false;
+        if (msg.evalData !== undefined) latestEvalData = msg.evalData;
+        renderEvalBar();
+      } else if (msg.type === "HANGING_PIECES_UPDATE") {
+        hangingVisible = msg.visible !== false;
+        latestHangingItems = Array.isArray(msg.items) ? msg.items : [];
+        renderHangingPieces();
+      } else if (msg.type === "THREAT_ARROW") {
+        activeThreatMove = isValidUciMove(msg.move) ? msg.move : "";
+        renderThreatArrow();
       }
     });
 
     window.addEventListener("keydown", (event) => {
-      if (!window.__angchessHotkeyEnabled || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.code !== "KeyX") {
+      if (!window.__angchessHotkeyEnabled || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
         return;
       }
       const tg = event.target;
@@ -869,14 +892,29 @@
       ) {
         return;
       }
-      event.preventDefault();
-      window.__angchessVisualsEnabled = !window.__angchessVisualsEnabled;
-      if (window.__angchessVisualsEnabled) {
-        renderArrows(activeMoves, !!window.__angchessArrowPremove, activeArrowMeta, activeArrowEntries);
-      } else {
-        clearArrows(false);
+      if (event.code === "KeyA" || event.code === "KeyX") {
+        event.preventDefault();
+        window.__angchessVisualsEnabled = !window.__angchessVisualsEnabled;
+        if (window.__angchessVisualsEnabled) {
+          renderArrows(activeMoves, !!window.__angchessArrowPremove, activeArrowMeta, activeArrowEntries);
+          renderEvalBar();
+          renderHangingPieces();
+          renderThreatArrow();
+        } else {
+          clearArrows(false);
+          clearAuxOverlays(false);
+        }
+        sendToPanel("VISUALS_STATE", { visible: window.__angchessVisualsEnabled });
+      } else if (event.code === "KeyG") {
+        event.preventDefault();
+        sendToPanel("HOTKEY_ACTION", { action: "toggleGambit" });
+      } else if (event.code === "KeyT") {
+        event.preventDefault();
+        sendToPanel("HOTKEY_ACTION", { action: "threatScan" });
+      } else if (/^Digit[1-4]$/.test(event.code)) {
+        event.preventDefault();
+        sendToPanel("HOTKEY_ACTION", { action: "setArrows", value: Number(event.code.slice(-1)) });
       }
-      sendToPanel("VISUALS_STATE", { visible: window.__angchessVisualsEnabled });
     });
 
     const onViewportChange = () => {
@@ -1013,6 +1051,195 @@
       if (didMove) sendToPanel("PANEL_POSITION", { position: savedPosition });
     }
 
+    function clearAuxOverlays(resetState = false) {
+      if (evalBarHost) { evalBarHost.remove(); evalBarHost = null; }
+      if (hangingHost) { hangingHost.remove(); hangingHost = null; }
+      if (threatHost) { threatHost.remove(); threatHost = null; }
+      if (resetState) {
+        activeThreatMove = "";
+        latestHangingItems = [];
+      }
+    }
+
+    function renderEvalBar() {
+      try {
+        if (!window.__angchessVisualsEnabled || !evalBarVisible || !latestEvalData || isChesscomAnalysis()) {
+          if (evalBarHost) { evalBarHost.remove(); evalBarHost = null; }
+          return;
+        }
+        const boardEl = findBoard(site);
+        if (!boardEl) return;
+        const bRect = boardEl.getBoundingClientRect();
+        if (bRect.width < 160 || bRect.height < 160) return;
+
+        const flipped = isBoardFlipped(boardEl);
+        const wp = clamp(Number(latestEvalData.winPctWhite) || 50, 2, 98);
+        const label = String(latestEvalData.label || "0.0");
+
+        if (!evalBarHost) {
+          evalBarHost = document.createElement("div");
+          evalBarHost.id = "angchess-eval-bar";
+          evalBarHost.className = ARROW_HOST_CLASS;
+          document.documentElement.append(evalBarHost);
+        }
+        const barW = 14;
+        const leftPx = Math.max(2, bRect.left - barW - 6);
+        evalBarHost.style.cssText = [
+          "position:fixed",
+          "left:" + leftPx + "px",
+          "top:" + bRect.top + "px",
+          "width:" + barW + "px",
+          "height:" + bRect.height + "px",
+          "border:1px solid #30363d",
+          "border-radius:4px",
+          "background:#1e1c1a",
+          "overflow:hidden",
+          "pointer-events:none",
+          "z-index:2147483644",
+          "box-shadow:0 4px 12px rgba(0,0,0,0.45)",
+        ].join(";");
+
+        const fillAnchor = flipped ? "top:0;" : "bottom:0;";
+        const whiteWinning = wp >= 50;
+        const labelPos = (whiteWinning !== flipped) ? "bottom:3px;color:#111;" : "top:3px;color:#f5f2ea;";
+        evalBarHost.innerHTML =
+          `<div style="position:absolute;left:0;right:0;${fillAnchor}height:${wp.toFixed(1)}%;background:#f5f2ea;transition:height 200ms ease;"></div>` +
+          `<span style="position:absolute;left:0;right:0;${labelPos}font:800 7.5px 'JetBrains Mono',Consolas,monospace;text-align:center;line-height:1;letter-spacing:-0.04em;">${label}</span>`;
+      } catch (err) {
+        console.error("[AngChess] renderEvalBar error:", err);
+      }
+    }
+
+    function renderHangingPieces() {
+      try {
+        if (hangingHost) { hangingHost.remove(); hangingHost = null; }
+        if (!window.__angchessVisualsEnabled || !hangingVisible || !latestHangingItems.length || isChesscomAnalysis()) return;
+        const boardEl = findBoard(site);
+        if (!boardEl) return;
+        const bRect = boardEl.getBoundingClientRect();
+        if (bRect.width < 160 || bRect.height < 160) return;
+
+        const flipped = isBoardFlipped(boardEl);
+        const sqSize = Math.min(bRect.width, bRect.height) / 8;
+        const SVG_NS = "http://www.w3.org/2000/svg";
+        const host = document.createElement("div");
+        host.id = "angchess-hanging-host";
+        host.className = ARROW_HOST_CLASS;
+        host.style.cssText = `position:fixed;left:${bRect.left}px;top:${bRect.top}px;width:${bRect.width}px;height:${bRect.height}px;pointer-events:none;z-index:2147483645;`;
+        const svg = document.createElementNS(SVG_NS, "svg");
+        svg.setAttribute("width", String(bRect.width));
+        svg.setAttribute("height", String(bRect.height));
+        svg.setAttribute("viewBox", `0 0 ${bRect.width} ${bRect.height}`);
+        svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;";
+
+        for (const item of latestHangingItems) {
+          const pt = squareCenterPx(item.sq, flipped, bRect.width, bRect.height);
+          if (!pt) continue;
+          const cx = pt.x + sqSize * 0.34;
+          const cy = pt.y - sqSize * 0.34;
+          const dot = document.createElementNS(SVG_NS, "circle");
+          dot.setAttribute("cx", String(cx));
+          dot.setAttribute("cy", String(cy));
+          dot.setAttribute("r", String(Math.max(4, sqSize * 0.085)));
+          dot.setAttribute("fill", item.severity === "hanging" ? "#ef4444" : "#f59e0b");
+          dot.setAttribute("stroke", "#0d1117");
+          dot.setAttribute("stroke-width", "1.6");
+          svg.append(dot);
+        }
+        host.append(svg);
+        document.documentElement.append(host);
+        hangingHost = host;
+      } catch (err) {
+        console.error("[AngChess] renderHangingPieces error:", err);
+      }
+    }
+
+    function renderThreatArrow() {
+      try {
+        if (threatHost) { threatHost.remove(); threatHost = null; }
+        if (!window.__angchessVisualsEnabled || !isValidUciMove(activeThreatMove) || isChesscomAnalysis()) return;
+        const boardEl = findBoard(site);
+        if (!boardEl) return;
+        const bRect = boardEl.getBoundingClientRect();
+        if (bRect.width < 160 || bRect.height < 160) return;
+
+        const flipped = isBoardFlipped(boardEl);
+        const pFrom = squareCenterPx(activeThreatMove.slice(0, 2), flipped, bRect.width, bRect.height);
+        const pTo = squareCenterPx(activeThreatMove.slice(2, 4), flipped, bRect.width, bRect.height);
+        if (!pFrom || !pTo) return;
+        const dx = pTo.x - pFrom.x;
+        const dy = pTo.y - pFrom.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 1) return;
+
+        const ux = dx / dist;
+        const uy = dy / dist;
+        const nx = -uy;
+        const ny = ux;
+        const sqSize = Math.min(bRect.width, bRect.height) / 8;
+        const headLen = Math.min(sqSize * 0.42, dist * 0.38);
+        const headW = sqSize * 0.34;
+        const shaftW = Math.max(5, sqSize * 0.14);
+        const endX = pTo.x - ux * headLen;
+        const endY = pTo.y - uy * headLen;
+
+        const SVG_NS = "http://www.w3.org/2000/svg";
+        const host = document.createElement("div");
+        host.id = "angchess-threat-host";
+        host.className = ARROW_HOST_CLASS;
+        host.style.cssText = `position:fixed;left:${bRect.left}px;top:${bRect.top}px;width:${bRect.width}px;height:${bRect.height}px;pointer-events:none;z-index:2147483646;`;
+        const svg = document.createElementNS(SVG_NS, "svg");
+        svg.setAttribute("width", String(bRect.width));
+        svg.setAttribute("height", String(bRect.height));
+        svg.setAttribute("viewBox", `0 0 ${bRect.width} ${bRect.height}`);
+        svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;";
+
+        const line = document.createElementNS(SVG_NS, "line");
+        line.setAttribute("x1", String(pFrom.x));
+        line.setAttribute("y1", String(pFrom.y));
+        line.setAttribute("x2", String(endX));
+        line.setAttribute("y2", String(endY));
+        line.setAttribute("stroke", "#a855f7");
+        line.setAttribute("stroke-width", String(shaftW));
+        line.setAttribute("stroke-dasharray", "8 5");
+        line.setAttribute("stroke-linecap", "round");
+        line.setAttribute("opacity", "0.86");
+
+        const head = document.createElementNS(SVG_NS, "polygon");
+        head.setAttribute("points", `${pTo.x},${pTo.y} ${endX + (nx * headW) / 2},${endY + (ny * headW) / 2} ${endX - (nx * headW) / 2},${endY - (ny * headW) / 2}`);
+        head.setAttribute("fill", "#f97316");
+        head.setAttribute("stroke", "#141210");
+        head.setAttribute("stroke-width", "1.8");
+        head.setAttribute("opacity", "0.92");
+
+        const midX = (pFrom.x + pTo.x) / 2;
+        const midY = (pFrom.y + pTo.y) / 2;
+        const badge = document.createElementNS(SVG_NS, "circle");
+        badge.setAttribute("cx", String(midX));
+        badge.setAttribute("cy", String(midY));
+        badge.setAttribute("r", String(Math.max(8, sqSize * 0.14)));
+        badge.setAttribute("fill", "#141210ee");
+        badge.setAttribute("stroke", "#f97316");
+        badge.setAttribute("stroke-width", "1.5");
+        const txt = document.createElementNS(SVG_NS, "text");
+        txt.setAttribute("x", String(midX));
+        txt.setAttribute("y", String(midY));
+        txt.setAttribute("dy", ".35em");
+        txt.setAttribute("fill", "#fed7aa");
+        txt.setAttribute("font-size", String(Math.max(10, sqSize * 0.16)));
+        txt.setAttribute("font-weight", "800");
+        txt.setAttribute("text-anchor", "middle");
+        txt.textContent = "!";
+
+        svg.append(line, head, badge, txt);
+        host.append(svg);
+        document.documentElement.append(host);
+        threatHost = host;
+      } catch (err) {
+        console.error("[AngChess] renderThreatArrow error:", err);
+      }
+    }
+
     function clearArrows(resetMoves = true) {
       for (const host of arrowHosts) host.remove();
       arrowHosts = [];
@@ -1021,18 +1248,26 @@
         activeArrowEntries = [];
         activeArrowMeta = null;
         window.__angchessArrowPremove = false;
+        activeThreatMove = "";
+        if (threatHost) { threatHost.remove(); threatHost = null; }
       }
     }
 
     function scheduleArrowRedraw() {
       if (!window.__angchessVisualsEnabled || isChesscomAnalysis()) {
         clearArrows(false);
+        clearAuxOverlays(false);
         return;
       }
-      if ((!activeMoves.length && !activeArrowEntries.length) || redrawRaf) return;
+      if (redrawRaf) return;
       redrawRaf = requestAnimationFrame(() => {
         redrawRaf = 0;
-        renderArrows(activeMoves, !!window.__angchessArrowPremove, activeArrowMeta, activeArrowEntries);
+        if (activeMoves.length || activeArrowEntries.length) {
+          renderArrows(activeMoves, !!window.__angchessArrowPremove, activeArrowMeta, activeArrowEntries);
+        }
+        renderEvalBar();
+        renderHangingPieces();
+        renderThreatArrow();
       });
     }
 

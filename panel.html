@@ -50,6 +50,7 @@
         </div>
 
         <p id="source" class="board-source">Waiting for board</p>
+        <p id="pvPreview" class="board-source" dir="ltr" hidden style="margin-top:2px;color:#d4af37;font-family:var(--font-mono);font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></p>
       </header>
 
       <section id="body">
@@ -87,19 +88,19 @@
             </div>
             <div class="pace-options" role="radiogroup" aria-label="Performance profile" data-i18n-aria="profileHeading">
               <label class="pace-option">
-                <input type="radio" name="maiaPace" value="mobile">
-                <span data-i18n="profileMobile">Mobile</span>
-                <small data-i18n="profileMobileSub">65 ms · RAM saver</small>
-              </label>
-              <label class="pace-option">
                 <input type="radio" name="maiaPace" value="bullet">
                 <span data-i18n="profileBullet">Bullet</span>
-                <small data-i18n="profileBulletSub">150 ms · &lt;3 min</small>
+                <small data-i18n="profileBulletSub">180 ms · 64 MB</small>
               </label>
               <label class="pace-option">
                 <input type="radio" name="maiaPace" value="blitz" checked>
                 <span data-i18n="profileBlitz">Blitz / PC</span>
-                <small data-i18n="profileBlitzSub">600 ms · accuracy</small>
+                <small data-i18n="profileBlitzSub">650 ms · 64 MB</small>
+              </label>
+              <label class="pace-option">
+                <input type="radio" name="maiaPace" value="deep">
+                <span data-i18n="profileDeep">Deep / Classic</span>
+                <small data-i18n="profileDeepSub">128 MB · D18</small>
               </label>
             </div>
           </div>
@@ -284,12 +285,66 @@
               <div class="feature-card-copy">
                 <span class="feature-kicker">REPERTOIRE / TRAPS</span>
                 <strong data-i18n="gambitHeading">Gambit Mode</strong>
-                <small data-i18n="gambitHint">Aggressive repertoire (60+ gambits) &amp; live trap radar (&lt; 2 ms)</small>
+                <small data-i18n="gambitHint">650+ gambit lines &amp; live trap radar (Alt + G)</small>
               </div>
               <label class="switch" title="Toggle Gambit Mode" data-i18n-title="gambitToggle">
                 <input id="gambitMode" type="checkbox" aria-label="Toggle Gambit Mode" data-i18n-aria="gambitToggle">
                 <span class="slider"></span>
               </label>
+
+              <div class="feature-subtoggle full-span">
+                <div>
+                  <strong data-i18n="gambitStyleTitle">Repertoire style</strong>
+                  <small data-i18n="gambitStyleHint">Filter gambits by sharpness</small>
+                </div>
+                <select id="gambitStyle" aria-label="Repertoire style" data-i18n-aria="gambitStyleTitle" style="min-height:30px;padding:4px 8px;border:1px solid #30363d;border-radius:6px;background:#0d1117;color:var(--ivory);font:600 11px var(--font-body);">
+                  <option value="all" data-i18n="gambitStyleAll">All (650+)</option>
+                  <option value="extreme" data-i18n="gambitStyleExtreme">Extreme / Traps</option>
+                  <option value="solid" data-i18n="gambitStyleSolid">Solid Gambits</option>
+                </select>
+              </div>
+
+              <div class="feature-subtoggle full-span">
+                <div>
+                  <strong data-i18n="mateHunterTitle">Mate Hunter (M1–M6)</strong>
+                  <small data-i18n="mateHunterHint">Stockfish radar overrides Maia on clean forced mates</small>
+                </div>
+                <label class="switch compact" data-i18n-title="mateHunterTitle" title="Mate Hunter (M1–M6)">
+                  <input id="mateHunterToggle" type="checkbox" checked data-i18n-aria="mateHunterTitle" aria-label="Mate Hunter (M1–M6)">
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <details id="repertoireDrawer" class="full-span" style="margin-top:4px;border-top:1px solid #30363d;padding-top:8px;">
+                <summary style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;font:700 11px var(--font-heading);letter-spacing:0.04em;text-transform:uppercase;color:#d4af37;">
+                  <span data-i18n="repertoireSummary">Repertoire · Favorites</span>
+                  <span id="repSummaryCount" style="font:700 10px var(--font-mono);color:var(--muted);">ALL (650)</span>
+                </summary>
+                <div style="display:grid;gap:8px;margin-top:8px;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+                    <div role="tablist" style="display:inline-flex;gap:4px;">
+                      <button id="repTabWhite" type="button" role="tab" aria-selected="true" style="min-height:26px;padding:3px 9px;border:1px solid #d4af37;border-radius:6px;background:var(--gold-dim);color:var(--ivory);font:700 10.5px var(--font-mono);cursor:pointer;">♔ White (0)</button>
+                      <button id="repTabBlack" type="button" role="tab" aria-selected="false" style="min-height:26px;padding:3px 9px;border:1px solid #30363d;border-radius:6px;background:#0d1117;color:var(--muted);font:700 10.5px var(--font-mono);cursor:pointer;">♚ Black (0)</button>
+                    </div>
+                    <div style="display:inline-flex;gap:4px;">
+                      <button id="repSelectAll" type="button" style="min-height:26px;padding:3px 8px;border:1px solid #30363d;border-radius:6px;background:transparent;color:var(--ivory);font:700 10px var(--font-mono);cursor:pointer;" data-i18n="repSelectAll">All</button>
+                      <button id="repClearAll" type="button" style="min-height:26px;padding:3px 8px;border:1px solid #30363d;border-radius:6px;background:transparent;color:var(--muted);font:700 10px var(--font-mono);cursor:pointer;" data-i18n="repClearAll">Clear</button>
+                    </div>
+                  </div>
+
+                  <div id="repFamilyList" style="display:flex;flex-wrap:wrap;gap:5px;max-height:142px;overflow-y:auto;padding:4px 2px;border:1px solid #21262d;border-radius:6px;background:#0d1117;"></div>
+
+                  <div style="display:grid;gap:5px;border-top:1px solid #21262d;padding-top:7px;">
+                    <div style="display:flex;gap:5px;align-items:center;">
+                      <input id="repCodeInput" type="text" placeholder="Paste AC1:... code or JSON" data-i18n-placeholder="repCodePlaceholder" style="flex:1;min-width:0;min-height:27px;padding:3px 7px;border:1px solid #30363d;border-radius:6px;background:#0d1117;color:var(--ivory);font:500 10.5px var(--font-mono);">
+                      <button id="repExportBtn" type="button" style="min-height:27px;padding:3px 8px;border:1px solid #d4af37;border-radius:6px;background:var(--gold-dim);color:var(--ivory);font:700 10px var(--font-mono);cursor:pointer;white-space:nowrap;" data-i18n="repExport">Export</button>
+                      <button id="repImportBtn" type="button" style="min-height:27px;padding:3px 8px;border:1px solid #30363d;border-radius:6px;background:#161b22;color:var(--ivory);font:700 10px var(--font-mono);cursor:pointer;white-space:nowrap;" data-i18n="repImport">Import</button>
+                      <input id="repFileInput" type="file" accept=".json,application/json" hidden>
+                    </div>
+                    <small id="repImportStatus" style="color:var(--muted);font-size:10.5px;min-height:14px;" data-i18n="repDefaultHint">No favorites selected — using full 650-line repertoire</small>
+                  </div>
+                </div>
+              </details>
             </article>
 
             <article class="feature-card arrows-feature-card">
@@ -299,29 +354,70 @@
               <div class="feature-card-copy">
                 <span class="feature-kicker">VISION / OVERLAY</span>
                 <strong data-i18n="arrowsHeading">Board visual guide</strong>
-                <small data-i18n="arrowsHint">Tactical arrows and target frames</small>
+                <small data-i18n="arrowsHint">Tactical arrows, Eval Bar &amp; threat radar</small>
               </div>
-              <output id="arrowCountValue" class="arrow-count-value" for="arrowCount">1</output>
+              <output id="arrowCountValue" class="arrow-count-value" for="arrowCount">3</output>
 
               <label class="arrow-count-setting" for="arrowCount">
                 <span class="arrow-count-labels"><small data-i18n="oneArrow">1 arrow</small><small data-i18n="fourArrows">4 arrows</small></span>
-                <input id="arrowCount" type="range" min="1" max="4" value="1" step="1">
+                <input id="arrowCount" type="range" min="1" max="4" value="3" step="1">
               </label>
 
               <div id="arrowLegend" class="arrow-legend" aria-label="Arrow color order" data-i18n-aria="arrowColors">
                 <span class="active"><i class="arrow-swatch gold-emerald"></i><b>1</b><small data-i18n="primaryRank">Top</small></span>
-                <span><i class="arrow-swatch emerald"></i><b>2</b><small data-i18n="green">Emerald</small></span>
-                <span><i class="arrow-swatch gold"></i><b>3</b><small data-i18n="gold">Gold</small></span>
+                <span class="active"><i class="arrow-swatch emerald"></i><b>2</b><small data-i18n="green">Emerald</small></span>
+                <span class="active"><i class="arrow-swatch gold"></i><b>3</b><small data-i18n="gold">Gold</small></span>
                 <span><i class="arrow-swatch cyan"></i><b>4</b><small data-i18n="blue">Cyan</small></span>
               </div>
 
               <div class="feature-subtoggle full-span">
                 <div>
-                  <strong data-i18n="visualsHotkey">Arrow shortcut (Alt + X)</strong>
-                  <small id="visualsHotkeyStatus" data-i18n="visualsHotkeyHint">Press Alt + X or the eye icon</small>
+                  <strong data-i18n="evalBarTitle">Vertical Eval Bar</strong>
+                  <small data-i18n="evalBarHint">Docked live centipawn &amp; mate bar</small>
                 </div>
-                <label class="switch compact" data-i18n-title="visualsHotkey" title="Arrow shortcut (Alt + X)">
-                  <input id="visualsHotkey" type="checkbox" checked data-i18n-aria="visualsHotkey" aria-label="Arrow shortcut (Alt + X)">
+                <label class="switch compact" data-i18n-title="evalBarTitle" title="Vertical Eval Bar">
+                  <input id="evalBarToggle" type="checkbox" checked data-i18n-aria="evalBarTitle" aria-label="Vertical Eval Bar">
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="feature-subtoggle full-span">
+                <div>
+                  <strong data-i18n="hangingPiecesTitle">Hanging pieces radar</strong>
+                  <small data-i18n="hangingPiecesHint">Marks undefended or vulnerable pieces</small>
+                </div>
+                <label class="switch compact" data-i18n-title="hangingPiecesTitle" title="Hanging pieces radar">
+                  <input id="hangingPiecesToggle" type="checkbox" checked data-i18n-aria="hangingPiecesTitle" aria-label="Hanging pieces radar">
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="feature-subtoggle full-span">
+                <div>
+                  <strong data-i18n="threatRadarTitle">Opponent threat (Alt + T)</strong>
+                  <small data-i18n="threatRadarHint">Shows opponent's immediate threat arrow</small>
+                </div>
+                <button id="threatCheckBtn" type="button" style="min-height:28px;padding:4px 9px;border:1px solid #a855f7;border-radius:6px;background:rgba(168,85,247,0.16);color:#f3e8ff;font:700 10px var(--font-mono);cursor:pointer;white-space:nowrap;" data-i18n="threatRadarBtn">SCAN (Alt+T)</button>
+              </div>
+
+              <div class="feature-subtoggle full-span">
+                <div>
+                  <strong data-i18n="tacticalSoundTitle">Tactical audio pings</strong>
+                  <small data-i18n="tacticalSoundHint">Subtle chime on trap radar or forced mate</small>
+                </div>
+                <label class="switch compact" data-i18n-title="tacticalSoundTitle" title="Tactical audio pings">
+                  <input id="tacticalSoundToggle" type="checkbox" checked data-i18n-aria="tacticalSoundTitle" aria-label="Tactical audio pings">
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="feature-subtoggle full-span">
+                <div>
+                  <strong data-i18n="visualsHotkey">Desktop shortcuts (Alt + A / G / T / 1-4)</strong>
+                  <small id="visualsHotkeyStatus" data-i18n="visualsHotkeyHint">Alt+A Arrows · Alt+G Gambit · Alt+T Threat</small>
+                </div>
+                <label class="switch compact" data-i18n-title="visualsHotkey" title="Desktop shortcuts">
+                  <input id="visualsHotkey" type="checkbox" checked data-i18n-aria="visualsHotkey" aria-label="Desktop shortcuts">
                   <span class="slider"></span>
                 </label>
               </div>

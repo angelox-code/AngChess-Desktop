@@ -478,14 +478,14 @@
   }
 
   function extractUniqueMoves(bestUci, pvMap, limit) {
-    const cap = clampArrowCount(limit);
+    const cap = Math.max(1, Math.min(8, Math.floor(Number(limit) || 1)));
     const out = [];
     if (isValidUci(bestUci)) out.push(bestUci);
     for (let r = 1; r <= Math.max(cap, 8); r += 1) {
       const m = pvMap.get(r)?.move;
       if (!isValidUci(m)) continue;
       if (!out.includes(m)) out.push(m);
-      if (out.length >= cap && cap > 1) break;
+      if (out.length >= cap) break;
     }
     return out;
   }
@@ -2434,8 +2434,16 @@
       if (isMaiaEngine() && window.__angchessMaiaOpeningFallback && Number.isFinite(maiaTurnWdlWin)) {
         capsOnTurnEvaluated(activeAnalyzeFen, maiaTurnWdlWin, best, null);
       }
-      const moves = extractUniqueMoves(best, maiaPvMap, requestedArrowCount);
-      completeAnalysis(best, moves, isMaiaEngine() ? (window.__angchessMaiaFailed ? "maiaWarmingFallback" : "maiaWarming") : "ready");
+      const directSfMoves = !isMaiaEngine() && directSfCollector
+        ? [...directSfCollector.snapshot().values()].sort((a, b) => a.rank - b.rank).map((e) => e.move)
+        : [];
+      const pvMoves = extractUniqueMoves(best, maiaPvMap, requestedArrowCount);
+      const mergedMoves = [];
+      for (const mv of [best, ...directSfMoves, ...pvMoves]) {
+        if (isValidUci(mv) && !mergedMoves.includes(mv)) mergedMoves.push(mv);
+        if (mergedMoves.length >= requestedArrowCount) break;
+      }
+      completeAnalysis(best, mergedMoves, isMaiaEngine() ? (window.__angchessMaiaFailed ? "maiaWarmingFallback" : "maiaWarming") : "ready");
     }
   }
 
@@ -2500,9 +2508,14 @@
       });
     }
 
+    const sfOrderedMoves = [...sfEvals.values()]
+      .sort((a, b) => a.rank - b.rank)
+      .map((e) => e.move)
+      .filter(isValidUci);
+
     let chosen = "";
     let statusKey = "fallback";
-    let arrows = [];
+    const arrowPool = [];
     if (safeMoves.length > 0) {
       const tac = rankTactics({ fen: activeAnalyzeFen, moves: safeMoves, evaluations: sfEvals, mode: activeTacticMode });
       if (activeTacticMode !== "automatic" && tac?.priorities instanceof Map && safeMoves.length > 1) {
@@ -2510,7 +2523,7 @@
       }
       chosen = safeMoves[0];
       statusKey = chosen === maiaCandidates[0] ? "safeMove" : "blockedMove";
-      arrows = safeMoves.slice(0, requestedArrowCount);
+      arrowPool.push(...safeMoves, ...sfOrderedMoves, ...maiaCandidates);
       if (searchState === "analyzing" && lastAnalysisKey === buildAnalysisKey(applySideOverride(currentFen))) {
         lastTacticReport = { source: "maia", mode: tac.effectiveMode, reason: tac.features.get(chosen)?.reason ?? "solid" };
         updateTacticStatus();
@@ -2518,11 +2531,17 @@
     } else {
       chosen = isValidUci(rank1?.move) ? rank1.move : (isValidUci(sfBest) ? sfBest : (maiaCandidates[0] || ""));
       statusKey = "fallback";
-      arrows = chosen ? [chosen] : [];
+      arrowPool.push(chosen, ...sfOrderedMoves, ...maiaCandidates);
       if (searchState === "analyzing" && lastAnalysisKey === buildAnalysisKey(applySideOverride(currentFen))) {
         lastTacticReport = { source: "stockfish", mode: normalizeTacticMode(activeTacticMode), reason: "fallback" };
         updateTacticStatus();
       }
+    }
+
+    const arrows = [];
+    for (const mv of arrowPool) {
+      if (isValidUci(mv) && !arrows.includes(mv)) arrows.push(mv);
+      if (arrows.length >= requestedArrowCount) break;
     }
 
     shieldPhase = "idle";
@@ -2580,7 +2599,7 @@
     shieldPhase = "singlepass";
     let legalCount = 4;
     try { legalCount = new Chess(activeAnalyzeFen).moves().length; } catch {}
-    const multipv = Math.max(1, Math.min(prof.multipv, legalCount));
+    const multipv = Math.max(1, Math.min(Math.max(prof.multipv, requestedArrowCount), legalCount));
     sfCollector = createPvCollector(multipv);
     setStatus("checking", "busy");
     safetyBridge.postMessage({
@@ -2846,7 +2865,7 @@
         type: "SF_ANALYZE",
         fen: req.fen,
         depth: openingSfFallback ? Math.min(12, Number(req.depth) || 12) : req.depth,
-        multipv: Math.max(3, requestedArrowCount),
+        multipv: Math.max(4, requestedArrowCount),
         limitStrength: openingSfFallback ? true : !!(cfg.limitStrength && req.limitStrength),
         elo: req.elo,
       });

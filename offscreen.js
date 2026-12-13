@@ -225,7 +225,7 @@
   let sfHashMb = 64;
   let sfAppliedHashMb = null;
   let sfThreads = Math.max(1, Math.min(4, Math.floor((globalThis.navigator?.hardwareConcurrency || 4) / 2) || 2));
-  let sfSupportsThreads = false;
+  let sfMaxThreads = 1;
   const sfInitWaiters = new Set();
 
   function resetSfWorker() {
@@ -242,7 +242,7 @@
     sfMateCheckMeta = null;
     sfMaiaFallbackMeta = null;
     sfAppliedHashMb = null;
-    sfSupportsThreads = false;
+    sfMaxThreads = 1;
     sfRequestId++;
     sfActiveCacheKey = "";
     sfPendingLines = [];
@@ -334,15 +334,16 @@
         const lines = raw.split(/\r?\n/).filter(Boolean);
         for (const line of lines) {
           if (line.startsWith("option name Threads ")) {
-            sfSupportsThreads = true;
+            const maxM = line.match(/\bmax\s+(\d+)\b/);
+            sfMaxThreads = maxM ? Math.max(1, Number(maxM[1]) || 1) : 1;
             continue;
           }
           if (line === "uciok") {
             const targetHash = Number.isFinite(sfHashMb) && sfHashMb > 0 ? sfHashMb : 64;
             sfWorker.postMessage(`setoption name Hash value ${targetHash}`);
             sfAppliedHashMb = targetHash;
-            if (sfSupportsThreads) {
-              const threads = Math.max(1, Math.min(4, Number(sfThreads) || 2));
+            if (sfMaxThreads > 1) {
+              const threads = Math.max(1, Math.min(sfMaxThreads, Number(sfThreads) || 2));
               sfWorker.postMessage(`setoption name Threads value ${threads}`);
             }
             sfWorker.postMessage("isready");

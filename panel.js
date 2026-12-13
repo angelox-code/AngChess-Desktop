@@ -1119,6 +1119,7 @@
       }
       chrome.storage.local.get(REPERTOIRE_STORAGE_KEY, (res) => {
         try {
+          const beforeKey = [...favWhite].sort().join(",") + "|" + [...favBlack].sort().join(",") + "|" + (m.mateHunterToggle?.checked !== false ? "1" : "0");
           const data = res?.[REPERTOIRE_STORAGE_KEY];
           if (data && typeof data === "object") {
             const validW = getValidFamilyIdSet("w");
@@ -1138,8 +1139,11 @@
             }
           }
           renderRepertoireUi();
-          lastAnalysisKey = "";
-          scheduleEvaluation();
+          const afterKey = [...favWhite].sort().join(",") + "|" + [...favBlack].sort().join(",") + "|" + (m.mateHunterToggle?.checked !== false ? "1" : "0");
+          if (afterKey !== beforeKey) {
+            lastAnalysisKey = "";
+            scheduleEvaluation();
+          }
         } catch {
           renderRepertoireUi();
         }
@@ -2380,6 +2384,30 @@
             const pvM = /\bpv\s+([a-h][1-8][a-h][1-8][qrbn]?(?:\s+[a-h][1-8][a-h][1-8][qrbn]?)*)/.exec(line);
             if (pvM) updatePvPreview(activeAnalyzeFen, pvM[1].trim().split(/\s+/));
           }
+          const nowMs = performance.now();
+          if (
+            evalEntry.depth >= 6 &&
+            activeAnalyzeFen === applySideOverride(currentFen) &&
+            nowMs - (window.__angchessLastProgArrowMs || 0) >= 180
+          ) {
+            const snap = directSfCollector?.snapshot?.();
+            if (snap && snap.size > 0) {
+              const progMoves = [...snap.values()].sort((a, b) => a.rank - b.rank).map((e) => e.move).filter(isValidUci);
+              if (progMoves.length) {
+                window.__angchessLastProgArrowMs = nowMs;
+                const gambitForPos = activeGambitHit && activeAnalyzeFen === applySideOverride(currentFen) ? activeGambitHit : null;
+                const progEntries = buildArrowEntries(activeAnalyzeFen, progMoves[0], progMoves, gambitForPos, requestedArrowCount);
+                if (progEntries.length) {
+                  const gEntry = progEntries.find((e) => e.isGambit);
+                  sendToHost("HIGHLIGHT_MOVES", {
+                    moves: progEntries.map((e) => e.uci),
+                    entries: progEntries,
+                    gambitMeta: gEntry ? { isGambit: true, isTrap: !!gEntry.isTrap, label: gEntry.gambitName } : null,
+                  });
+                }
+              }
+            }
+          }
         }
       }
       const parsed = parseMaiaInfoLine(line, maiaCandidateTarget);
@@ -2707,7 +2735,13 @@
     activeGambitHit = null;
     shieldPhase = "idle";
     sfCollector = null;
-    directSfCollector = !isMaiaEngine(cfg) ? createPvCollector(Math.max(3, requestedArrowCount)) : null;
+    let directLegalCount = 4;
+    if (!isMaiaEngine(cfg)) {
+      try { directLegalCount = Math.max(1, new Chess(req.fen).moves().length); } catch {}
+    }
+    const directMultiPv = Math.max(1, Math.min(Math.max(requestedArrowCount, 3), directLegalCount));
+    directSfCollector = !isMaiaEngine(cfg) ? createPvCollector(directMultiPv) : null;
+    window.__angchessLastProgArrowMs = 0;
     activeTacticMode = normalizeTacticMode(req.tacticMode);
     searchState = "analyzing";
     lastAnalysisKey = buildAnalysisKey(req.fen, req);
@@ -2849,7 +2883,7 @@
         lastAnalysisKey = "";
         initEngines();
       }
-    }, 4500);
+    }, 8000);
 
     if (warmMaia) {
       mainBridge.postMessage({
@@ -2860,12 +2894,16 @@
         mobileLite: prof.mobileLite,
       });
     } else {
+      const directMovetime = openingSfFallback
+        ? 450
+        : (prof.id === "deep" ? 3200 : prof.id === "bullet" ? 900 : prof.id === "mobile" ? 750 : 1800);
       mainBridge.postMessage({
         engine: "stockfish",
         type: "SF_ANALYZE",
         fen: req.fen,
         depth: openingSfFallback ? Math.min(12, Number(req.depth) || 12) : req.depth,
-        multipv: Math.max(4, requestedArrowCount),
+        movetime: directMovetime,
+        multipv: openingSfFallback ? Math.max(1, requestedArrowCount) : directMultiPv,
         limitStrength: openingSfFallback ? true : !!(cfg.limitStrength && req.limitStrength),
         elo: req.elo,
       });

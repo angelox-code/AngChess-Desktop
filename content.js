@@ -951,7 +951,7 @@
           !frame.contains(target) &&
           target !== capsHost &&
           !(capsHost && (capsHost.contains(target) || (capsHost.shadowRoot && (target === capsHost.shadowRoot || target.getRootNode?.() === capsHost.shadowRoot)))) &&
-          !(target instanceof Element && target.classList?.contains(ARROW_HOST_CLASS))
+          !(target instanceof Element && (target.classList?.contains(ARROW_HOST_CLASS) || target.closest?.("." + ARROW_HOST_CLASS)))
         ) {
           scheduleSync();
           break;
